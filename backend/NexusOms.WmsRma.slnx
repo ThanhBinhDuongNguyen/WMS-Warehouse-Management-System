@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../tests/NexusOms.WmsRma.Tests/NexusOms.WmsRma.Tests.csproj" />
+  <Project Path="NexusOms.WmsRma.Api/NexusOms.WmsRma.Api.csproj" />
+</Solution>

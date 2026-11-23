@@ -1,0 +1,51 @@
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
+using NexusOms.WmsRma.Api.Data;
+using NexusOms.WmsRma.Api.Domain;
+using NexusOms.WmsRma.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<WmsDbContext>(options => options.UseSqlite(builder.Configuration.GetConnectionString("WmsDb")));
+builder.Services.AddScoped<WmsService>();
+builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy.WithOrigins("http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+app.UseSwagger();
+app.UseSwaggerUI();
+app.UseCors("frontend");
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WmsDbContext>();
+    db.Database.Migrate();
+    if (!db.InventoryBalances.Any())
+    {
+        db.InventoryBalances.AddRange(
+            new InventoryBalance { Sku = "NXS-EAR-001", Product = "Tai nghe Nexus Air", Location = "A-01-02", OnHand = 124, Reserved = 6, Quarantine = 2, ReorderLevel = 40 },
+            new InventoryBalance { Sku = "NXS-HOM-014", Product = "Đèn bàn Lumi", Location = "B-03-01", OnHand = 36, Reserved = 3, Quarantine = 0, ReorderLevel = 30 },
+            new InventoryBalance { Sku = "NXS-CBL-008", Product = "Cáp USB-C 1m", Location = "A-02-04", OnHand = 240, Reserved = 12, Quarantine = 0, ReorderLevel = 80 });
+        db.SaveChanges();
+    }
+    if (!db.WorkOrders.Any())
+    {
+        db.WorkOrders.AddRange(
+            new WorkOrder { Code = "WH/IN/00048", Kind = WorkKind.Receipt, Status = WorkStatus.QcPending, Partner = "Công ty An Phú", Reference = "PO-2026-0118", Owner = "Mai Anh", Location = "Dock D-02", Sku = "NXS-EAR-001", Quantity = 48, Note = "2 kiện chờ kiểm seal" },
+            new WorkOrder { Code = "WH/IN/00049", Kind = WorkKind.Receipt, Status = WorkStatus.Scheduled, Partner = "Lumi Home", Reference = "PO-2026-0120", Owner = "Quang Minh", Location = "Dock D-01", Sku = "NXS-EAR-001", Quantity = 120, Note = "ASN đã xác nhận" },
+            new WorkOrder { Code = "WH/OUT/00001", Kind = WorkKind.Delivery, Status = WorkStatus.Picking, Partner = "TikTok Shop", Reference = "SO-2026-0841", Owner = "Đức Long", Location = "A-02-04", Sku = "NXS-CBL-008", Quantity = 6, Note = "Hạn bàn giao 11:00" },
+            new WorkOrder { Code = "RMA/00001", Kind = WorkKind.Rma, Status = WorkStatus.QcHold, Partner = "TikTok Shop", Reference = "SO-2026-0792", Owner = "Hà My", Location = "Return-QA", Sku = "NXS-EAR-001", Quantity = 1, Note = "Sai serial, chờ duyệt xử lý" });
+        db.SaveChanges();
+    }
+}
+
+app.Run();

@@ -1,0 +1,27 @@
+export type StatusTone = "neutral" | "warning" | "success" | "danger" | "purple";
+export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Reserved" | "Picking" | "Packed" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Cancelled";
+
+export interface WorkItem {
+  id: string;
+  apiId?: string;
+  kind: "Receipt" | "Pick" | "RMA";
+  reference: string;
+  partner: string;
+  status: WorkStatus;
+  owner: string;
+  updatedAt: string;
+  quantity: number;
+  location: string;
+  note: string;
+  sku?: string;
+  serial?: string;
+  evidence?: string[];
+  returnReason?: string;
+  disposition?: "Restock" | "Repair" | "RTV" | "Dispose";
+  scanVerified?: boolean;
+  handoverRef?: string;
+}
+
+export interface StockRow { sku: string; product: string; location: string; onHand: number; reserved: number; quarantine: number; reorder: number; }
+export interface AuditEvent { at: string; action: string; actor: string; detail: string; }
+export interface StockMovement { id: string; at: string; sku: string; location: string; quantity: number; type: "Receipt" | "Delivery" | "RMA" | "Adjustment" | "Transfer" | "Count"; reference: string; reason?: string; }
