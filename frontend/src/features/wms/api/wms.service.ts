@@ -1,24 +1,26 @@
 import { http } from "@/services/http";
-import type { AuditEvent, StockRow, WorkItem, WorkStatus } from "@/features/wms/types/wms";
+import type { AuditEvent, ReplenishmentRequest, StockRow, WorkItem, WorkStatus } from "@/features/wms/types/wms";
 
 type ApiWork = { id: string; code: string; kind: "Receipt" | "Delivery" | "Rma"; status: string; partner: string; reference: string; owner: string; location: string; sku: string; quantity: number; serial?: string; note?: string; returnReason?: string; disposition?: "Restock" | "Repair" | "Rtv" | "Dispose"; scanVerified: boolean; updatedAt: string };
 type ApiStock = { sku: string; product: string; location: string; onHand: number; reserved: number; quarantine: number; reorderLevel: number };
 const kind = (value: ApiWork["kind"]): WorkItem["kind"] => value === "Delivery" ? "Pick" : value === "Rma" ? "RMA" : "Receipt";
-const statuses: Record<string, WorkStatus> = { Scheduled: "Scheduled", QcPending: "QC pending", ReadyToPutAway: "Ready to put away", Reserved: "Reserved", Picking: "Picking", Packed: "Packed", AwaitingReceipt: "Awaiting receipt", PhysicallyReceived: "Physically received", QcAccepted: "QC accepted", QcHold: "QC hold", Restocked: "Restocked", Cancelled: "Cancelled" };
+const statuses: Record<string, WorkStatus> = { Scheduled: "Scheduled", QcPending: "QC pending", ReadyToPutAway: "Ready to put away", Reserved: "Reserved", Picking: "Picking", Packed: "Packed", AwaitingReceipt: "Awaiting receipt", PhysicallyReceived: "Physically received", QcAccepted: "QC accepted", QcHold: "QC hold", Restocked: "Restocked", Disposed: "Disposed", Cancelled: "Cancelled" };
 const toWork = (item: ApiWork): WorkItem => ({ id: item.code, apiId: item.id, kind: kind(item.kind), reference: item.reference, partner: item.partner, status: statuses[item.status] ?? "Scheduled", owner: item.owner, updatedAt: new Date(item.updatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }), quantity: item.quantity, location: item.location, note: item.note ?? "", sku: item.sku, serial: item.serial, returnReason: item.returnReason, disposition: item.disposition === "Rtv" ? "RTV" : item.disposition });
 
 export const wmsService = {
   dashboard: async () => {
-    const [work, stock, audit] = await Promise.all([http.get<ApiWork[]>("/wms/work-orders"), http.get<ApiStock[]>("/wms/inventory"), http.get<{ createdAt: string; action: string; actor: string; detail: string }[]>("/wms/audit-events")]);
-    return { workItems: work.data.map(toWork), stockRows: stock.data.map(row => ({ sku: row.sku, product: row.product, location: row.location, onHand: row.onHand, reserved: row.reserved, quarantine: row.quarantine, reorder: row.reorderLevel } satisfies StockRow)), auditEvents: audit.data.map(item => ({ at: new Date(item.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }), action: item.action, actor: item.actor, detail: item.detail } satisfies AuditEvent)) };
+    const [work, stock, audit, replenishment] = await Promise.all([http.get<ApiWork[]>("/wms/work-orders"), http.get<ApiStock[]>("/wms/inventory"), http.get<{ createdAt: string; action: string; actor: string; detail: string }[]>("/wms/audit-events"), http.get<ReplenishmentRequest[]>("/wms/replenishments")]);
+    return { workItems: work.data.map(toWork), stockRows: stock.data.map(row => ({ sku: row.sku, product: row.product, location: row.location, onHand: row.onHand, reserved: row.reserved, quarantine: row.quarantine, reorder: row.reorderLevel } satisfies StockRow)), auditEvents: audit.data.map(item => ({ at: new Date(item.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }), action: item.action, actor: item.actor, detail: item.detail } satisfies AuditEvent)), replenishments: replenishment.data };
   },
   createWorkOrder: (item: WorkItem) => http.post("/wms/work-orders", { kind: item.kind === "Pick" ? "Delivery" : item.kind === "RMA" ? "Rma" : "Receipt", partner: item.partner, reference: item.reference, owner: item.owner, location: item.location, sku: item.sku ?? "NXS-EAR-001", quantity: item.quantity, note: item.note }),
   updateWorkOrder: (item: WorkItem) => http.put(`/wms/work-orders/${item.apiId}`, { partner: item.partner, reference: item.reference, owner: item.owner, location: item.location, sku: item.sku ?? "NXS-EAR-001", quantity: item.quantity, note: item.note, serial: item.serial, returnReason: item.returnReason }),
-  transition: (item: WorkItem) => http.post(`/wms/work-orders/${item.apiId}/transition`, { status: Object.entries(statuses).find(([, value]) => value === item.status)?.[0], disposition: item.disposition === "RTV" ? "Rtv" : item.disposition }),
+  transition: (item: WorkItem, reason?: string) => http.post(`/wms/work-orders/${item.apiId}/transition`, { status: Object.entries(statuses).find(([, value]) => value === item.status)?.[0], disposition: item.disposition === "RTV" ? "Rtv" : item.disposition, reason }),
   scan: (item: WorkItem) => http.post(`/wms/work-orders/${item.apiId}/scan`, { code: item.serial ?? "SCAN-OK" }),
   adjust: (sku: string, quantity: number, reason: string) => http.post("/wms/inventory/adjustments", { sku, quantity, reason }),
   count: (sku: string, counted: number, reason: string) => http.post("/wms/inventory/counts", { sku, counted, reason }),
   transfer: (sku: string, from: string, to: string, quantity: number) => http.post("/wms/inventory/transfers", { sku, from, to, quantity }),
   policy: (safetyBuffer: number, sku?: string, reorderLevel?: number) => http.put("/wms/policy", { safetyBuffer, sku, reorderLevel }),
   createReplenishment: (sku: string, quantity: number) => http.post("/wms/replenishments", { sku, quantity }),
+  submitReplenishment: (id: string) => http.post(`/wms/replenishments/${id}/submit`),
+  cancelReplenishment: (id: string) => http.post(`/wms/replenishments/${id}/cancel`),
 };

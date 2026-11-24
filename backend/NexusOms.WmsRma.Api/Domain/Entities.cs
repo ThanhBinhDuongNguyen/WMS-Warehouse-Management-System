@@ -18,6 +18,7 @@ public class WorkOrder
     public RmaDisposition? Disposition { get; set; }
     public bool ScanVerified { get; set; }
     public bool StockPosted { get; set; }
+    public Guid? ReplenishmentRequestId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
@@ -69,5 +70,6 @@ public class ReplenishmentRequest
     public int Quantity { get; set; }
     public ReplenishmentStatus Status { get; set; } = ReplenishmentStatus.Draft;
     public required string RequestedBy { get; set; }
+    public Guid? ReceiptWorkOrderId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

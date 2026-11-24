@@ -1,7 +1,6 @@
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\appsettings.Development.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\appsettings.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.staticwebassets.endpoints.json
-E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.exe
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.deps.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.runtimeconfig.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.dll
@@ -135,3 +134,4 @@ E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\Nex
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\obj\Debug\net8.0\NexusOms.WmsRma.Api.pdb
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\obj\Debug\net8.0\NexusOms.WmsRma.Api.genruntimeconfig.cache
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\obj\Debug\net8.0\ref\NexusOms.WmsRma.Api.dll
+E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\backend\NexusOms.WmsRma.Api\bin\Debug\net8.0\NexusOms.WmsRma.Api.exe

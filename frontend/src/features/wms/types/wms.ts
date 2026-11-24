@@ -1,5 +1,5 @@
 export type StatusTone = "neutral" | "warning" | "success" | "danger" | "purple";
-export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Reserved" | "Picking" | "Packed" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Cancelled";
+export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Reserved" | "Picking" | "Packed" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Disposed" | "Cancelled";
 
 export interface WorkItem {
   id: string;
@@ -25,3 +25,4 @@ export interface WorkItem {
 export interface StockRow { sku: string; product: string; location: string; onHand: number; reserved: number; quarantine: number; reorder: number; }
 export interface AuditEvent { at: string; action: string; actor: string; detail: string; }
 export interface StockMovement { id: string; at: string; sku: string; location: string; quantity: number; type: "Receipt" | "Delivery" | "RMA" | "Adjustment" | "Transfer" | "Count"; reference: string; reason?: string; }
+export interface ReplenishmentRequest { id: string; sku: string; location: string; quantity: number; status: "Draft" | "Submitted" | "Closed" | "Cancelled"; requestedBy: string; createdAt: string; receiptWorkOrderId?: string; receiptCode?: string; }

@@ -81,6 +81,41 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.ToTable("InventoryBalances");
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReplenishmentRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ReceiptWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ReplenishmentRequests");
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.StockMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -176,6 +211,9 @@ namespace NexusOms.WmsRma.Api.Migrations
 
                     b.Property<string>("Reference")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReplenishmentRequestId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ReturnReason")

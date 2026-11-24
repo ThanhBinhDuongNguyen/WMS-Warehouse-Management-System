@@ -19,7 +19,7 @@ import { hydrateFromApi } from "@/stores/wms.slice";
 const statusTone: Record<WorkStatus, string> = {
   Scheduled: "bg-slate-100 text-slate-600", "QC pending": "bg-amber-100 text-amber-800", "Ready to put away": "bg-violet-100 text-violet-800",
   Reserved: "bg-blue-100 text-blue-800", Picking: "bg-cyan-100 text-cyan-800", Packed: "bg-indigo-100 text-indigo-800",
-  "Awaiting receipt": "bg-slate-100 text-slate-600", "Physically received": "bg-sky-100 text-sky-800", "QC accepted": "bg-emerald-100 text-emerald-800", "QC hold": "bg-rose-100 text-rose-800", Restocked: "bg-emerald-100 text-emerald-800", Cancelled: "bg-slate-100 text-slate-500",
+  "Awaiting receipt": "bg-slate-100 text-slate-600", "Physically received": "bg-sky-100 text-sky-800", "QC accepted": "bg-emerald-100 text-emerald-800", "QC hold": "bg-rose-100 text-rose-800", Restocked: "bg-emerald-100 text-emerald-800", Disposed: "bg-slate-100 text-slate-700", Cancelled: "bg-slate-100 text-slate-500",
 };
 
 function Status({ value }: { value: WorkStatus }) { return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusTone[value]}`}>{value}</span>; }
