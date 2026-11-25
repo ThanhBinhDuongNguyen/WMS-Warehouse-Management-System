@@ -5,7 +5,6 @@ E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\Nexus
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\appsettings.Development.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\appsettings.json
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\NexusOms.WmsRma.Api.staticwebassets.endpoints.json
-E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\NexusOms.WmsRma.Api.exe
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\testhost.exe
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\xunit.runner.visualstudio.dotnetcore.testadapter.dll
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\xunit.runner.reporters.netcoreapp10.dll
@@ -146,3 +145,4 @@ E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\Nexus
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\obj\Debug\net8.0\NexusOms.WmsRma.Tests.pdb
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\obj\Debug\net8.0\NexusOms.WmsRma.Tests.genruntimeconfig.cache
 E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\obj\Debug\net8.0\ref\NexusOms.WmsRma.Tests.dll
+E:\7 Project\prototypes\04-wms-rma\WMS - Warehouse Management System\tests\NexusOms.WmsRma.Tests\bin\Debug\net8.0\NexusOms.WmsRma.Api.exe
