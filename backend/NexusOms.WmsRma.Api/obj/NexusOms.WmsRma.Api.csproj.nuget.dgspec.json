@@ -84,6 +84,10 @@
               "version": "[8.0.32, 8.0.32]"
             },
             {
+              "name": "Microsoft.NETCore.App.Host.win-x64",
+              "version": "[8.0.32, 8.0.32]"
+            },
+            {
               "name": "Microsoft.NETCore.App.Ref",
               "version": "[8.0.32, 8.0.32]"
             },

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("NexusOms.WmsRma.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+71eb557034bf2b763b4408e7b0a520bcdd98f6e4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fd5b5dd2c365ba3ebbb742d2f9924d59b598db63")]
 [assembly: System.Reflection.AssemblyProductAttribute("NexusOms.WmsRma.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("NexusOms.WmsRma.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

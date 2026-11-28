@@ -4,6 +4,7 @@ import { Providers } from "./providers";
 import { MainLayout } from "@/layouts/MainLayout";
 
 export const metadata: Metadata = {
+  icons: { icon: "/favicon.svg" },
   title: "NexusOMS WMS & RMA",
   description: "Warehouse Management System and return workflow prototype",
 };

@@ -1,14 +1,5 @@
 @import "tailwindcss";
+@import "./nexus-tokens.css";
+@import "./wms.css";
 
-:root { color-scheme: light; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --brand: #7e22ce; }
-* { box-sizing: border-box; }
-html, body { color-scheme: light; }
-body { margin: 0; background: #f8fafc; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
-button, select, input { color-scheme: light; font: inherit; }
-button { cursor: pointer; }
-
-.app-header { background: #ffffff !important; border-color: #e2e8f0 !important; }
-.app-search { background: #f8fafc !important; border-color: #d7dee8 !important; color: #475569 !important; }
-.app-search input { background: transparent !important; color: #0f172a !important; }
-.app-search input::placeholder { color: #94a3b8 !important; }
-.warehouse-switch { background: #ffffff !important; border-color: #d7dee8 !important; color: #334155 !important; }
+/* NexusOMS UI 1.0 */

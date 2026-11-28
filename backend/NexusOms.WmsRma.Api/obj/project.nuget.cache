@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "/J6vD2AaoVc=",
+  "dgSpecHash": "qwns+MvKY28=",
   "success": true,
   "projectFilePath": "E:\\7 Project\\prototypes\\04-wms-rma\\WMS - Warehouse Management System\\backend\\NexusOms.WmsRma.Api\\NexusOms.WmsRma.Api.csproj",
   "expectedPackageFiles": [
@@ -56,17 +56,8 @@
     "C:\\Users\\Lenovo\\.nuget\\packages\\system.threading.channels\\6.0.0\\system.threading.channels.6.0.0.nupkg.sha512",
     "C:\\Users\\Lenovo\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.32\\microsoft.netcore.app.ref.8.0.32.nupkg.sha512",
     "C:\\Users\\Lenovo\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.32\\microsoft.windowsdesktop.app.ref.8.0.32.nupkg.sha512",
-    "C:\\Users\\Lenovo\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.32\\microsoft.aspnetcore.app.ref.8.0.32.nupkg.sha512"
+    "C:\\Users\\Lenovo\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.32\\microsoft.aspnetcore.app.ref.8.0.32.nupkg.sha512",
+    "C:\\Users\\Lenovo\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.32\\microsoft.netcore.app.host.win-x64.8.0.32.nupkg.sha512"
   ],
-  "logs": [
-    {
-      "code": "NU1900",
-      "level": "Warning",
-      "message": "Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json.",
-      "projectPath": "E:\\7 Project\\prototypes\\04-wms-rma\\WMS - Warehouse Management System\\backend\\NexusOms.WmsRma.Api\\NexusOms.WmsRma.Api.csproj",
-      "warningLevel": 1,
-      "filePath": "E:\\7 Project\\prototypes\\04-wms-rma\\WMS - Warehouse Management System\\backend\\NexusOms.WmsRma.Api\\NexusOms.WmsRma.Api.csproj",
-      "targetGraphs": []
-    }
-  ]
+  "logs": []
 }
