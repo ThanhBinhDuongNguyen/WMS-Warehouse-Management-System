@@ -19,6 +19,7 @@ import { hydrateFromApi } from "@/stores/wms.slice";
 const statusTone: Record<WorkStatus, string> = {
   Scheduled: "bg-slate-100 text-slate-600", "QC pending": "bg-amber-100 text-amber-800", "Ready to put away": "bg-brand-100 text-brand-800",
   Reserved: "bg-blue-100 text-blue-800", Picking: "bg-cyan-100 text-cyan-800", Packed: "bg-indigo-100 text-indigo-800",
+  "Put away": "bg-emerald-100 text-emerald-800", "Handed over": "bg-emerald-100 text-emerald-800",
   "Awaiting receipt": "bg-slate-100 text-slate-600", "Physically received": "bg-sky-100 text-sky-800", "QC accepted": "bg-emerald-100 text-emerald-800", "QC hold": "bg-rose-100 text-rose-800", Restocked: "bg-emerald-100 text-emerald-800", Disposed: "bg-slate-100 text-slate-700", Cancelled: "bg-slate-100 text-slate-500",
 };
 
@@ -48,7 +49,7 @@ function Overview({ items, onOpen }: { items: WorkItem[]; onOpen: (section: Sect
 
 const routes: Record<Section, string> = { overview: "/", receipts: "/receipts", operations: "/deliveries", inventory: "/inventory", rma: "/rma", reports: "/reports", configuration: "/settings" };
 
-export function WmsWorkspace({ section, recordId }: { section: Section; recordId?: string }) {
+export function WmsWorkspace({ section, recordId, inventoryQuery }: { section: Section; recordId?: string; inventoryQuery?: string }) {
   const [mounted, setMounted] = useState(false); const router = useRouter(); const dispatch = useDispatch(); const notice = useSelector((state: RootState) => state.workspace.notice);
   const dashboard = useQuery({ queryKey: ["wms-dashboard"], queryFn: wmsService.dashboard, retry: false });
   useEffect(() => { const timer = window.setTimeout(() => setMounted(true), 0); return () => window.clearTimeout(timer); }, []);
@@ -56,14 +57,14 @@ export function WmsWorkspace({ section, recordId }: { section: Section; recordId
   const [selected, setSelected] = useState<WorkItem | null>(null); const { workItems: items, stockRows } = useSelector((state: RootState) => state.wms);
   const content = useMemo(() => {
     if (section === "overview") return <Overview items={items ?? []} onOpen={nextSection => router.push(routes[nextSection])} />;
-    if (section === "inventory") return <InventoryScreen rows={stockRows} />;
+    if (section === "inventory") return <InventoryScreen key={inventoryQuery} rows={stockRows} initialQuery={inventoryQuery} />;
     if (section === "receipts") return <OperationScreen kind="receipt" initialId={recordId} items={items.filter(item => item.kind === "Receipt")} />;
     if (section === "operations") return <OperationScreen kind="delivery" initialId={recordId} items={items.filter(item => item.kind === "Pick")} />;
     if (section === "rma") return <RmaScreen initialId={recordId} items={items.filter(item => item.kind === "RMA")} />;
     if (section === "reports") return <ReportsScreen />;
     if (section === "configuration") return <SettingsScreen />;
     return <Placeholder section={section} />;
-  }, [items, recordId, router, section, stockRows]);
+  }, [inventoryQuery, items, recordId, router, section, stockRows]);
   if (!mounted) return <div className="animate-pulse space-y-4" role="status" aria-label="Đang tải dữ liệu kho"><div className="h-8 w-64 rounded-md bg-slate-200" /><div className="grid gap-4 md:grid-cols-3">{[1, 2, 3].map(item => <div key={item} className="h-64 rounded-xl bg-slate-200" />)}</div><span className="sr-only">Đang tải dữ liệu kho…</span></div>;
   const noticeError = notice.startsWith("Lỗi:");
   return <>{dashboard.isError && <div className="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">Không kết nối được hệ thống kho. Kiểm tra kết nối và tải lại trang để thử lại.</div>}{notice && <div className={`mb-5 flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${noticeError ? "border-rose-200 bg-rose-50 text-rose-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}><span><CheckCircle2 className="mr-2 inline" size={17} />{notice}</span><button onClick={() => dispatch(clearNotice())}>×</button></div>}<div className="flex gap-7"><div className="min-w-0 flex-1">{content}</div>{selected && <DetailPanel item={selected} close={() => setSelected(null)} />}</div></>;

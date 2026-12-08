@@ -15,7 +15,7 @@ namespace NexusOms.WmsRma.Api.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.11");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.AuditEvent", b =>
                 {
@@ -79,6 +79,39 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("InventoryBalances");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsRelease", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("OmsReleases");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsReleaseLine", b =>
+                {
+                    b.Property<string>("ReleaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DemandLineId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ReleaseId", "DemandLineId");
+
+                    b.HasIndex("WorkOrderId")
+                        .IsUnique();
+
+                    b.ToTable("OmsReleaseLine");
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReplenishmentRequest", b =>
@@ -232,6 +265,9 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("StockHold")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("StockPosted")
                         .HasColumnType("INTEGER");
 
@@ -244,6 +280,28 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkOrders");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsReleaseLine", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.OmsRelease", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", "WorkOrder")
+                        .WithOne()
+                        .HasForeignKey("NexusOms.WmsRma.Api.Domain.OmsReleaseLine", "WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsRelease", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

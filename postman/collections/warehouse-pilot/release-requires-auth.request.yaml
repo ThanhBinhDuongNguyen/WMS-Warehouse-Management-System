@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{wms_url}}/api/wms/integrations/oms/releases/{{release_id}}'
+order: 2000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Release status requires an integration token', () => pm.response.to.have.status(401));

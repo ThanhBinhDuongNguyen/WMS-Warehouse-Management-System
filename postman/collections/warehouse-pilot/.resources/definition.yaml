@@ -1,0 +1,7 @@
+$kind: collection
+name: Warehouse pilot
+variables:
+  - key: wms_url
+    value: 'http://127.0.0.1:5118'
+  - key: release_id
+    value: 'a0000000000000000000000000000001'

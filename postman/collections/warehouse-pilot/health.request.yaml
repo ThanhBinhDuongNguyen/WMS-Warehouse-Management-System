@@ -1,0 +1,9 @@
+$kind: http-request
+method: GET
+url: '{{wms_url}}/health'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('WMS is listening', () => pm.response.to.have.status(200));
+      pm.test('WMS returns its health status', () => pm.expect(pm.response.json().status).to.eql('ok'));

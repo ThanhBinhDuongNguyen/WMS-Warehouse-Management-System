@@ -18,9 +18,25 @@ public class WorkOrder
     public RmaDisposition? Disposition { get; set; }
     public bool ScanVerified { get; set; }
     public bool StockPosted { get; set; }
+    public WorkStockHold StockHold { get; set; }
     public Guid? ReplenishmentRequestId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public class OmsRelease
+{
+    public required string Id { get; set; }
+    public required string PayloadHash { get; set; }
+    public ICollection<OmsReleaseLine> Lines { get; set; } = [];
+}
+
+public class OmsReleaseLine
+{
+    public required string ReleaseId { get; set; }
+    public required string DemandLineId { get; set; }
+    public Guid WorkOrderId { get; set; }
+    public WorkOrder WorkOrder { get; set; } = null!;
 }
 
 public class InventoryBalance

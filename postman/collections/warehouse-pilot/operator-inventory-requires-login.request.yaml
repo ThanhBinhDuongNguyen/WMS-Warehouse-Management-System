@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{wms_url}}/api/wms/inventory'
+order: 3000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Inventory is private without an operator session', () => pm.response.to.have.status(401));

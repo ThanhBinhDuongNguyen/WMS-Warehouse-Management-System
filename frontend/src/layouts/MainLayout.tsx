@@ -1,9 +1,12 @@
 "use client";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import { useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Boxes, ChevronLeft, ChevronRight, FileInput, Menu, PackageCheck, Search, Settings, Truck, Wrench, X } from "lucide-react";
+import { wmsService } from "@/features/wms/api/wms.service";
+import { WmsAccountMenu } from "@/features/wms/components/WmsSession";
 const navigation = [
   { href: "/", label: "Tổng quan", icon: Boxes },
   { href: "/receipts", label: "Phiếu nhập kho", icon: FileInput },
@@ -13,6 +16,41 @@ const navigation = [
   { href: "/reports", label: "Báo cáo", icon: BarChart3 },
   { href: "/settings", label: "Cấu hình", icon: Settings },
 ];
+const workPaths = { Receipt: "/receipts", Pick: "/deliveries", RMA: "/rma" };
+
+function WarehouseSearch() {
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const dashboard = useQuery({ queryKey: ["wms-dashboard"], queryFn: wmsService.dashboard, retry: false, enabled: Boolean(query) });
+  const term = query.toLocaleLowerCase("vi");
+  const records = dashboard.data?.workItems.filter(item =>
+    [item.id, item.reference, item.partner, item.sku].join(" ").toLocaleLowerCase("vi").includes(term),
+  ).slice(0, 6) ?? [];
+  const stock = dashboard.data?.stockRows.filter(row =>
+    [row.sku, row.product, row.location].join(" ").toLocaleLowerCase("vi").includes(term),
+  ).slice(0, 6) ?? [];
+
+  return <div className="relative min-w-0 flex-1">
+    <form role="search" className="flex max-w-xl items-center gap-2 text-slate-600" onSubmit={event => { event.preventDefault(); setQuery(input.trim()); }} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }}>
+      <button type="submit" className="shrink-0" aria-label="Tìm trong kho"><Search size={18} aria-hidden="true" /></button>
+      <input aria-label="Tìm kiếm trong kho" className="min-w-0" value={input} onChange={event => setInput(event.target.value)} placeholder="Tìm chứng từ, SKU, đối tác..." />
+    </form>
+    {query && <section aria-label="Kết quả tìm kiếm kho" className="absolute left-0 top-full z-20 mt-3 max-h-80 w-full max-w-xl overflow-auto rounded-lg border border-line bg-surface p-3 shadow-lg">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="break-all text-sm font-semibold">Kết quả cho “{query}”</h2>
+        <button type="button" className="shrink-0 p-1" aria-label="Đóng kết quả tìm kiếm" onClick={() => setQuery("")}><X size={16} /></button>
+      </div>
+      {dashboard.isError ? <p role="alert" className="mt-2 text-sm text-rose-800">Không tải được dữ liệu kho.</p>
+        : dashboard.isPending ? <p role="status" className="mt-2 text-sm">Đang tìm…</p>
+        : records.length + stock.length === 0 ? <p role="status" className="mt-2 text-sm">Không tìm thấy chứng từ hoặc SKU.</p>
+        : <ul className="mt-2 divide-y divide-slate-100">
+          {records.map(item => <li key={item.id}><Link onClick={() => setQuery("")} className="block rounded p-2 text-sm hover:bg-brand-50" href={`${workPaths[item.kind]}/${encodeURIComponent(item.id)}`}><strong>{item.id}</strong> · {item.reference} · {item.partner}</Link></li>)}
+          {stock.map(row => <li key={`${row.sku}:${row.location}`}><Link onClick={() => setQuery("")} className="block rounded p-2 text-sm hover:bg-brand-50" href={`/inventory?sku=${encodeURIComponent(row.sku)}`}><strong>{row.sku}</strong> · {row.product} · {row.location}</Link></li>)}
+        </ul>}
+    </section>}
+  </div>;
+}
+
 export function MainLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
@@ -32,8 +70,8 @@ export function MainLayout({ children }: { children: ReactNode }) {
     <div className="wms-column">
       <header className="wms-topbar">
         <button className="nexus-icon-button wms-mobile-toggle" aria-label="Mở menu điều hướng" onClick={() => drawer.current?.showModal()}><Menu size={20} /></button>
-        <label><Search size={18} /><input aria-label="Tìm kiếm trong kho" placeholder="Tìm chứng từ, SKU, đối tác..." /></label>
-        <div className="wms-topbar-actions"><button className="h-10 rounded-md border border-line bg-surface px-3 text-sm text-brand-700">Kho HCM-01</button><span className="grid h-9 w-9 place-items-center rounded-md bg-brand-50 text-sm font-semibold text-brand-700" aria-label="Tài khoản Thanh Bình">TB</span></div>
+        <WarehouseSearch />
+        <div className="wms-topbar-actions"><span className="hidden rounded border border-line px-2 py-1 text-sm text-brand-700 md:inline">Kho HCM-01</span><WmsAccountMenu /></div>
       </header>
       <main id="main-content" tabIndex={-1} className="wms-main">{children}</main>
     </div>

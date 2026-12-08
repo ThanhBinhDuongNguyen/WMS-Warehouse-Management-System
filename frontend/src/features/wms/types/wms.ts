@@ -1,5 +1,5 @@
 export type StatusTone = "neutral" | "warning" | "success" | "danger" | "purple";
-export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Reserved" | "Picking" | "Packed" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Disposed" | "Cancelled";
+export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Put away" | "Reserved" | "Picking" | "Packed" | "Handed over" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Disposed" | "Cancelled";
 
 export interface WorkItem {
   id: string;

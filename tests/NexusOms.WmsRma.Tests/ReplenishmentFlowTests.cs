@@ -40,9 +40,14 @@ public class ReplenishmentFlowTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway)));
             await service.TransitionAsync(receipt.Id, new(WorkStatus.QcPending));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway)));
-            await service.VerifyScanAsync(receipt.Id, "BARCODE-TEST");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.VerifyScanAsync(receipt.Id, "BARCODE-OTHER"));
+            await service.VerifyScanAsync(receipt.Id, "TEST");
             await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway));
             await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway));
+            Assert.Equal(ReplenishmentStatus.Submitted, proposal.Status);
+            Assert.Equal(10, (await db.InventoryBalances.SingleAsync()).OnHand);
+            await service.TransitionAsync(receipt.Id, new(WorkStatus.PutAway));
+            await service.TransitionAsync(receipt.Id, new(WorkStatus.PutAway));
             Assert.Equal(ReplenishmentStatus.Closed, proposal.Status);
             Assert.Equal(1, await db.StockMovements.CountAsync());
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(receipt.Id, new(WorkStatus.Cancelled, Reason: "Too late")));
