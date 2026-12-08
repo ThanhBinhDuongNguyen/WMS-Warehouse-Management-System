@@ -1,5 +1,14 @@
+x-runtime: &runtime
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
 services:
   frontend:
+    <<: *runtime
+    tmpfs:
+      - /tmp:mode=1777
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
     build:
       context: ./frontend
       args:
@@ -18,6 +27,9 @@ services:
       retries: 4
       start_period: 20s
   backend:
+    <<: *runtime
+    tmpfs:
+      - /tmp:mode=1777
     build: ./backend
     env_file:
       - path: .env.wms.local

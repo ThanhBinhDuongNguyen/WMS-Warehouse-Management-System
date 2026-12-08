@@ -11,5 +11,6 @@ ENV ASPNETCORE_HTTP_PORTS=8080 ConnectionStrings__WmsDb="Data Source=/app/data/w
 COPY --from=build /out ./
 RUN mkdir -p /app/data && chown app:app /app/data
 USER $APP_UID
+ENV HOME=/app/data
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "NexusOms.WmsRma.Api.dll"]
