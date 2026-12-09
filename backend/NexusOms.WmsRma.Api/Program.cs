@@ -59,4 +59,6 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DemoData:Enabled"))
+    using (var demoScope = app.Services.CreateScope()) await UiDemoSeed.InitializeAsync(demoScope.ServiceProvider.GetRequiredService<WmsDbContext>());
 app.Run();
