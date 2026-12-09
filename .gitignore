@@ -1,4 +1,5 @@
 # Dependencies and build output
+**/.data/
 node_modules/
 frontend/node_modules/
 frontend/.next/
@@ -7,6 +8,8 @@ frontend/coverage/
 frontend/.turbo/
 backend/bin/
 backend/obj/
+**/bin/
+**/obj/
 backend/TestResults/
 backend/**/*.db
 backend/**/*.db-shm

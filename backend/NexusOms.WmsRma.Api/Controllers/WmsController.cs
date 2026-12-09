@@ -48,6 +48,7 @@ public class WmsController(WmsDbContext db, WmsService service) : ControllerBase
     [HttpPost("replenishments/{id:guid}/submit")] public async Task<IActionResult> SubmitReplenishment(Guid id) => await ReplenishmentAction(() => service.SubmitReplenishmentAsync(id));
     [Authorize(Roles = WmsRoles.Supervisor)]
     [HttpPost("replenishments/{id:guid}/cancel")] public async Task<IActionResult> CancelReplenishment(Guid id) => await ReplenishmentAction(() => service.CancelReplenishmentAsync(id));
+    [HttpGet("policy")] public async Task<IActionResult> GetPolicy() => Ok(new { safetyBuffer = await service.SafetyBufferAsync() });
     [Authorize(Roles = WmsRoles.Supervisor)]
     [HttpPut("policy")] public async Task<IActionResult> Policy(PolicyRequest request) => await Execute(() => service.UpdatePolicyAsync(request));
     [HttpGet("audit-events")] public async Task<IActionResult> Audit() { var rows = await db.AuditEvents.AsNoTracking().ToListAsync(); return Ok(rows.OrderByDescending(x => x.CreatedAt).Take(100)); }

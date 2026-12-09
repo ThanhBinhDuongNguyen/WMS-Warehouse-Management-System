@@ -278,16 +278,29 @@ public class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
 
     public async Task UpdatePolicyAsync(PolicyRequest request)
     {
+        if (request.SafetyBuffer < 0 || request.ReorderLevel is < 0)
+            throw new InvalidOperationException("Safety buffer và reorder level không được âm.");
+        if ((request.Sku is null) != (request.ReorderLevel is null) ||
+            request.Sku is not null && string.IsNullOrWhiteSpace(request.Location))
+            throw new InvalidOperationException("Cấu hình reorder cần có đủ SKU, vị trí và reorder level.");
         await using var transaction = await db.Database.BeginTransactionAsync();
         var policy = await db.WarehousePolicies.FindAsync(1) ?? new WarehousePolicy();
-        policy.SafetyBuffer = Math.Max(0, request.SafetyBuffer);
+        policy.SafetyBuffer = request.SafetyBuffer;
         if (db.Entry(policy).State == EntityState.Detached) db.WarehousePolicies.Add(policy);
         if (request.Sku is not null && request.ReorderLevel is int level)
-            (await BalanceAsync(request.Sku, request.Location)).ReorderLevel = Math.Max(0, level);
+        {
+            var location = request.Location!.Trim();
+            var row = await db.InventoryBalances.SingleOrDefaultAsync(x => x.Sku == request.Sku.Trim() && x.Location == location);
+            if (row is null) throw new InvalidOperationException("Không tìm thấy SKU tại vị trí để cập nhật reorder level.");
+            row.ReorderLevel = level;
+        }
         Audit("Inventory policy updated", $"Safety buffer: {policy.SafetyBuffer}.");
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
     }
+
+    public async Task<int> SafetyBufferAsync() =>
+        await db.WarehousePolicies.AsNoTracking().Where(x => x.Id == 1).Select(x => (int?)x.SafetyBuffer).SingleOrDefaultAsync() ?? 2;
 
     public async Task<ReplenishmentPlan> PlanReplenishmentAsync(ReplenishmentPlanRequest request)
     {

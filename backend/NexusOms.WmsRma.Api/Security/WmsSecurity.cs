@@ -86,8 +86,9 @@ internal static class WmsSecurity
         var secure = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         builder.Services.AddSingleton(new WmsUsers(builder.Configuration, builder.Environment));
         var protection = builder.Services.AddDataProtection().SetApplicationName("NexusOms.Wms");
-        if (builder.Configuration["WmsSecurity:DataProtectionPath"] is { Length: > 0 } path)
-            protection.PersistKeysToFileSystem(Directory.CreateDirectory(path));
+        var path = builder.Configuration["WmsSecurity:DataProtectionPath"]
+            ?? Path.Combine(builder.Environment.ContentRootPath, ".data", "keys");
+        protection.PersistKeysToFileSystem(Directory.CreateDirectory(path));
 
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {

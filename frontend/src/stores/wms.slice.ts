@@ -29,7 +29,7 @@ const wmsSlice = createSlice({
     cancelReplenishment: (_state, _action: PayloadAction<string>) => {},
     addNote: (state, action: PayloadAction<{ id: string; note: string }>) => { if (!action.payload.note.trim()) return; log(state, "Note", `${action.payload.id}: ${action.payload.note}`); },
     updateInventoryPolicy: (state, action: PayloadAction<{ safetyBuffer: number; sku?: string; reorder?: number; location?: string }>) => { state.safetyBuffer = Math.max(0, action.payload.safetyBuffer); if (action.payload.sku && action.payload.reorder !== undefined) { const row = state.stockRows.find(value => value.sku === action.payload.sku && (!action.payload.location || value.location === action.payload.location)); if (row) row.reorder = Math.max(0, action.payload.reorder); } log(state, "Inventory policy updated", `Safety buffer: ${state.safetyBuffer}.`); },
-    hydrateFromApi: (state, action: PayloadAction<Pick<WmsState, "workItems" | "stockRows" | "auditEvents" | "replenishments" | "movements">>) => { state.workItems = action.payload.workItems; state.stockRows = action.payload.stockRows; state.auditEvents = action.payload.auditEvents; state.replenishments = action.payload.replenishments; state.movements = action.payload.movements; },
+    hydrateFromApi: (state, action: PayloadAction<Pick<WmsState, "workItems" | "stockRows" | "auditEvents" | "replenishments" | "movements" | "safetyBuffer">>) => { state.safetyBuffer = action.payload.safetyBuffer; state.workItems = action.payload.workItems; state.stockRows = action.payload.stockRows; state.auditEvents = action.payload.auditEvents; state.replenishments = action.payload.replenishments; state.movements = action.payload.movements; },
   },
 });
 
