@@ -21,7 +21,65 @@ export function InventoryScreen({ rows, initialQuery = "" }: { rows: StockRow[];
   const openReplenishments = replenishments;
   const submit = () => { const row = rows.find(value => stockKey(value) === sku); const value = Number(qty); if (!row || !qty.trim() || !Number.isInteger(value) || (mode !== "transfer" && !reason.trim())) return dispatch(notify("Lỗi: cần nhập số lượng và lý do hợp lệ.")); if (mode === "adjust") dispatch(adjustInventory({ sku: row.sku, location: row.location, quantity: value, reason })); if (mode === "count") dispatch(countInventory({ sku: row.sku, location: row.location, counted: value, reason })); if (mode === "transfer") dispatch(transferStock({ sku: row.sku, from: row.location, to: destination, quantity: value })); setMode(null); setQty(""); setReason(""); };
   if (currentSelected) return <><Detail row={currentSelected} buffer={safetyBuffer} movements={movements.filter(move => move.sku === currentSelected.sku && move.location === currentSelected.location)} requests={replenishments.filter(item => item.sku === currentSelected.sku && item.location === currentSelected.location)} back={() => setSelected(null)} onReplenish={() => setRequestOpen(true)} />{requestOpen && <ReplenishmentPlanner row={currentSelected} safetyBuffer={safetyBuffer} close={() => setRequestOpen(false)} />}</>;
-  return <section><header className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.14em] text-brand-700">INVENTORY / ATP / LEDGER</p><h1 className="mt-2 text-3xl font-semibold">Tồn kho</h1><p className="mt-2 text-sm text-slate-600">ATP = tồn bán được − giữ chỗ − buffer. Quarantine không được phân bổ.</p></div><div className="flex flex-wrap gap-2"><Action icon={<ClipboardCheck size={16} />} onClick={() => setMode("count")}>Kiểm kê</Action><Action icon={<Truck size={16} />} onClick={() => setMode("transfer")}>Điều chuyển</Action><Action primary onClick={() => setMode("adjust")}>Điều chỉnh tồn</Action></div></header>{mode && <Form mode={mode} rows={rows} sku={sku} qty={qty} reason={reason} destination={destination} setSku={setSku} setQty={setQty} setReason={setReason} setDestination={setDestination} submit={submit} close={() => setMode(null)} />}<article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 p-4"><label className="flex max-w-xl items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm"><Search size={16} /><input className="w-full bg-transparent outline-none" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm SKU, sản phẩm, vị trí..." /></label></div><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["SKU / Sản phẩm", "Vị trí", "On hand", "Giữ chỗ", "Quarantine", "ATP", "Reorder"].map(head => <th className="px-5 py-3" key={head}>{head}</th>)}</tr></thead><tbody>{filtered.map(row => { const available = atp(row, safetyBuffer); return <tr key={`${row.sku}-${row.location}`} onClick={() => setSelected(row)} className="cursor-pointer border-t border-slate-100 hover:bg-brand-50"><td className="px-5 py-4"><b className="text-brand-700">{row.sku}</b><p className="mt-1 text-xs text-slate-500">{row.product}</p></td><td className="px-5 py-4">{row.location}</td><td className="px-5 py-4">{row.onHand}</td><td className="px-5 py-4 text-sky-700">{row.reserved}</td><td className="px-5 py-4 text-rose-700">{row.quarantine}</td><td className={`px-5 py-4 font-semibold ${available <= row.reorder ? "text-rose-700" : "text-emerald-700"}`}>{available}</td><td className="px-5 py-4">{row.reorder}</td></tr>; })}</tbody></table></div></article><Requests requests={openReplenishments} title="Đề xuất bổ sung và lịch sử" /></section>;
+  return <section>
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className="text-xs font-bold tracking-[.14em] text-brand-700">INVENTORY / ATP / LEDGER</p>
+        <h1 className="mt-2 text-3xl font-semibold">Tồn kho</h1>
+        <p className="mt-2 text-sm text-slate-600">ATP = tồn bán được − giữ chỗ − buffer. Quarantine không được phân bổ.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Action icon={<ClipboardCheck size={16} />} onClick={() => setMode("count")}>Kiểm kê</Action>
+        <Action icon={<Truck size={16} />} onClick={() => setMode("transfer")}>Điều chuyển</Action>
+        <Action primary onClick={() => setMode("adjust")}>Điều chỉnh tồn</Action>
+      </div>
+    </header>
+    {mode && <Form mode={mode} rows={rows} sku={sku} qty={qty} reason={reason} destination={destination} setSku={setSku} setQty={setQty} setReason={setReason} setDestination={setDestination} submit={submit} close={() => setMode(null)} />}
+    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-200 p-4">
+        <label className="flex max-w-xl items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm">
+          <Search size={16} aria-hidden="true" />
+          <span className="sr-only">Tìm tồn kho</span>
+          <input className="w-full bg-transparent outline-none" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tìm SKU, sản phẩm, vị trí..." />
+        </label>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="wms-inventory-table w-full text-left text-sm" aria-label="Tồn kho theo SKU và vị trí">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th scope="col" className="wms-inventory-product">SKU / Sản phẩm</th>
+              <th scope="col" className="wms-inventory-location">Vị trí</th>
+              <th scope="col" className="wms-inventory-desktop">On hand</th>
+              <th scope="col" className="wms-inventory-desktop">Giữ chỗ</th>
+              <th scope="col" className="wms-inventory-desktop">Quarantine</th>
+              <th scope="col" className="wms-inventory-atp"><span className="hidden md:inline">ATP</span><span className="md:hidden">Có thể phân bổ</span></th>
+              <th scope="col" className="wms-inventory-desktop">Reorder</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(row => {
+              const available = atp(row, safetyBuffer);
+              return <tr key={stockKey(row)} onClick={() => setSelected(row)} className="cursor-pointer border-t border-slate-100 hover:bg-brand-50">
+                <td>
+                  <button type="button" className="wms-inventory-detail font-bold text-brand-700 hover:underline focus-visible:underline" onClick={event => { event.stopPropagation(); setSelected(row); }}>
+                    <span>{row.sku}</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-500">{row.product}</span>
+                  </button>
+                </td>
+                <td>{row.location}</td>
+                <td className="wms-inventory-desktop">{row.onHand}</td>
+                <td className="wms-inventory-desktop text-sky-700">{row.reserved}</td>
+                <td className="wms-inventory-desktop text-rose-700">{row.quarantine}</td>
+                <td className={`wms-inventory-atp font-semibold ${available <= row.reorder ? "text-rose-700" : "text-emerald-700"}`}>{available}</td>
+                <td className="wms-inventory-desktop">{row.reorder}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </article>
+    <Requests requests={openReplenishments} title="Đề xuất bổ sung và lịch sử" />
+  </section>;
 }
 
 function Detail({ row, buffer, movements, requests, back, onReplenish }: { row: StockRow; buffer: number; movements: RootState["wms"]["movements"]; requests: ReplenishmentRequest[]; back: () => void; onReplenish: () => void }) { const available = atp(row, buffer); return <section><header className="mb-6 flex flex-wrap items-center justify-between gap-3"><button onClick={back} className="flex items-center gap-2 text-sm text-slate-600"><ChevronLeft size={18} />Quay lại tồn kho</button><Action primary icon={<PackagePlus size={16} />} onClick={onReplenish}>Tạo đề xuất bổ sung</Action></header><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{[["On hand", row.onHand], ["ATP", available], ["Đã giữ", row.reserved], ["Quarantine", row.quarantine], ["Reorder", row.reorder]].map(([label, value]) => <article key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></article>)}</div><div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"><article className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="p-6"><p className="text-sm text-teal-700">SKU {row.sku} · {row.location}</p><h1 className="mt-2 text-3xl font-semibold">{row.product}</h1></div><div className="border-y border-slate-200 bg-slate-50 px-6 py-3 text-sm font-semibold">Sổ cái tồn kho</div><table className="w-full text-left text-sm"><thead className="text-slate-500"><tr>{["Thời điểm", "Loại", "Tham chiếu", "Vị trí", "± Số lượng"].map(name => <th className="px-5 py-3" key={name}>{name}</th>)}</tr></thead><tbody>{movements.length ? movements.map(move => <tr key={move.id} className="border-t border-slate-100"><td className="px-5 py-3">{move.at}</td><td className="px-5 py-3">{move.type}</td><td className="px-5 py-3 text-brand-700">{move.reference}</td><td className="px-5 py-3">{move.location}</td><td className={`px-5 py-3 font-semibold ${move.quantity >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{move.quantity > 0 ? "+" : ""}{move.quantity}</td></tr>) : <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-500">Chưa có giao dịch mới trong phiên prototype.</td></tr>}</tbody></table></article><aside className="space-y-5"><div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Quy tắc tồn</h2><p className="mt-4 text-sm text-slate-600">Safety buffer: <b>{buffer}</b></p><p className="mt-3 text-sm text-slate-600">Quarantine không tính vào ATP.</p></div><Requests requests={requests} title="Đề xuất của SKU này" /></aside></div></section>; }

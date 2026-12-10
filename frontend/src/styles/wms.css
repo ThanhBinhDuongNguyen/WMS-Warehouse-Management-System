@@ -20,6 +20,19 @@
 .wms-main thead { background: var(--brand-soft); color: var(--brand); }
 .wms-main table { font-variant-numeric: tabular-nums; }
 .wms-main .grid > * { min-width: 0; }
+.wms-inventory-table { min-width: 900px; }
+.wms-inventory-table th { padding: .75rem 1.25rem; }
+.wms-inventory-table td { padding: 1rem 1.25rem; }
+.wms-inventory-detail { text-align: start; }
+@media (width < 48rem) {
+  .wms-inventory-table { min-width: 0; table-layout: fixed; }
+  .wms-inventory-table .wms-inventory-desktop { display: none; }
+  .wms-inventory-table .wms-inventory-product { width: 45%; }
+  .wms-inventory-table .wms-inventory-location { width: 24%; }
+  .wms-inventory-table .wms-inventory-atp { text-align: right; }
+  .wms-inventory-table :is(th, td) { padding: .625rem .5rem; overflow-wrap: anywhere; }
+  .wms-inventory-detail { min-height: 44px; }
+}
 @media(max-width:1023px) {
   .wms-sidebar { display: none; }
   .wms-mobile-toggle { display: inline-flex; }
