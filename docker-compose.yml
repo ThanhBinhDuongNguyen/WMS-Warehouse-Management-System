@@ -34,6 +34,8 @@ services:
     env_file:
       - path: .env.wms.local
         required: false
+      - path: ${APP_CONFIG_ENV_FILE:-./.env.production.local}
+        required: false
     environment:
       ASPNETCORE_HTTP_PORTS: 8080
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}

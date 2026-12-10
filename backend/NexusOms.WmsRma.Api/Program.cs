@@ -45,7 +45,7 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseCors("frontend");
 
-app.UseHttpsRedirection();
+app.UseWhen(context => context.Request.Path != "/health", branch => branch.UseHttpsRedirection());
 
 app.UseRateLimiter();
 app.UseAuthentication();

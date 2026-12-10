@@ -1,0 +1,19 @@
+services:
+  backend:
+    env_file: !override
+      - path: ${APP_CONFIG_ENV_FILE:-./.env.production.local}
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Kestrel__Endpoints__Health__Url: http://0.0.0.0:8080
+      Kestrel__Endpoints__ApiHttps__Url: https://0.0.0.0:8443
+      Kestrel__Certificates__Default__Path: /run/tls/backend.pfx
+    ports:
+      - "127.0.0.1:${APP_TLS_PORT:-5418}:8443"
+    volumes:
+      - type: bind
+        source: ${APP_TLS_CERT_FILE:?Set APP_TLS_CERT_FILE to the backend PKCS12 certificate}
+        target: /run/tls/backend.pfx
+        read_only: true
+        bind:
+          create_host_path: false
