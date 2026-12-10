@@ -7,7 +7,7 @@ using NexusOms.WmsRma.Api.Domain;
 
 namespace NexusOms.WmsRma.Api.Services;
 
-public class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
+public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
 {
     private string Actor => context?.HttpContext?.User.Identity?.Name ?? "local-operator";
 
@@ -26,6 +26,8 @@ public class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
     public async Task<WorkOrder> CreateAsync(CreateWorkOrderRequest request)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
+        if (request.Kind == WorkKind.Receipt && await db.ProcurementReceiptPlans.AnyAsync(plan => plan.PurchaseOrderId == request.Reference.Trim()))
+            throw new InvalidOperationException("PO đã có kế hoạch nhận từ Procurement.");
         var item = await AddWorkOrderAsync(request);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -61,6 +63,7 @@ public class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var item = await db.WorkOrders.FindAsync(id);
         if (item is null) return null;
+        if (item.ProcurementPlanId is not null) throw new InvalidOperationException("Thông tin PO được quản lý tại Procurement.");
         EnsureEditable(item);
         if (request.Quantity <= 0 || string.IsNullOrWhiteSpace(request.Sku) || string.IsNullOrWhiteSpace(request.Location))
             throw new InvalidOperationException("Cần SKU, vị trí và số lượng lớn hơn 0.");
@@ -109,9 +112,25 @@ public class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
         await using var transaction = await db.Database.BeginTransactionAsync();
         var item = await db.WorkOrders.FindAsync(id);
         if (item is null) return null;
+        if (item.ProcurementPlanId is not null)
+        {
+            if (request.Status == WorkStatus.Cancelled) throw new InvalidOperationException("PO đã liên kết cần đối chiếu tại Procurement trước khi hủy.");
+            if (request.Status == WorkStatus.ReadyToPutAway && item.ProcurementQcDelivery is not null)
+            {
+                await EnsureSameProcurementQcAsync(item, request);
+                return item;
+            }
+            if (request.Status == WorkStatus.PutAway && item.ProcurementQcDelivery != "Acknowledged")
+                throw new InvalidOperationException("Chờ Procurement xác nhận kết quả QC.");
+        }
         if (item.Status == request.Status) return item;
         EnsureEditable(item);
         ValidateTransition(item, request);
+        if (request.Status == WorkStatus.ReadyToPutAway && item.ProcurementPlanId is not null)
+        {
+            await RecordProcurementQcAsync(item, request);
+            if (item.Quantity == 0) request = request with { Status = WorkStatus.QcHold };
+        }
 
         if (item.Kind == WorkKind.Delivery && item.StockHold == WorkStockHold.None &&
             request.Status is WorkStatus.Picking or WorkStatus.Packed or WorkStatus.HandedOver)

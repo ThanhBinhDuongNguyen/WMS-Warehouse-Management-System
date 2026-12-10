@@ -4,7 +4,8 @@ namespace NexusOms.WmsRma.Api.Contracts;
 
 public record CreateWorkOrderRequest(WorkKind Kind, string Partner, string Reference, string Owner, string Location, string Sku, int Quantity, string? Note);
 public record UpdateWorkOrderRequest(string Partner, string Reference, string Owner, string Location, string Sku, int Quantity, string? Note, string? Serial, string? ReturnReason);
-public record TransitionRequest(WorkStatus Status, RmaDisposition? Disposition = null, string? Reason = null);
+public record TransitionRequest(WorkStatus Status, RmaDisposition? Disposition = null, string? Reason = null,
+    int? CountedQuantity = null, int? RejectedQuantity = null, string[]? AcceptedSerials = null);
 public record ScanRequest(string Code);
 public record AdjustmentRequest(string Sku, int Quantity, string Reason, string? Location = null);
 public record TransferRequest(string Sku, string From, string To, int Quantity);
@@ -16,7 +17,8 @@ public record ReplenishmentPlanRequest(string Sku, string Location, decimal? Ave
 public record ReplenishmentPlan(int OnHand, int Reserved, int Quarantine, int LeadDemand, int ConfirmedIncoming,
     int InventoryPosition, int ReorderPoint, int TargetPosition, int SuggestedQuantity);
 public record ReplenishmentResponse(Guid Id, string Sku, string Location, int Quantity, ReplenishmentStatus Status, string RequestedBy, DateTimeOffset CreatedAt, Guid? ReceiptWorkOrderId, string? ReceiptCode);
-public record WorkOrderResponse(Guid Id, string Code, WorkKind Kind, WorkStatus Status, string Partner, string Reference, string Owner, string Location, string Sku, int Quantity, string? Serial, string? Note, string? ReturnReason, RmaDisposition? Disposition, bool ScanVerified, DateTimeOffset UpdatedAt);
+public record WorkOrderResponse(Guid Id, string Code, WorkKind Kind, WorkStatus Status, string Partner, string Reference, string Owner, string Location, string Sku, int Quantity, string? Serial, string? Note, string? ReturnReason, RmaDisposition? Disposition, bool ScanVerified, DateTimeOffset UpdatedAt,
+    bool FromProcurement = false, bool ProcurementSerialRequired = false, string? ProcurementQcDelivery = null);
 public record InventoryResponse(string Sku, string Product, string Location, int OnHand, int Reserved, int Quarantine, int Atp, int ReorderLevel);
 public record OmsReleaseCommand(string WarehouseId, string ReleaseId, int ReleaseVersion, string DemandId, OmsReleaseItem[] Lines);
 public record OmsReleaseItem(string DemandLineId, string SkuId, string Location, int Qty);

@@ -54,5 +54,6 @@ public class WmsController(WmsDbContext db, WmsService service) : ControllerBase
     [HttpGet("audit-events")] public async Task<IActionResult> Audit() { var rows = await db.AuditEvents.AsNoTracking().ToListAsync(); return Ok(rows.OrderByDescending(x => x.CreatedAt).Take(100)); }
     private async Task<IActionResult> Execute(Func<Task> action) { try { await action(); return NoContent(); } catch (InvalidOperationException error) { return BadRequest(new { error = error.Message }); } }
     private async Task<IActionResult> ReplenishmentAction(Func<Task<ReplenishmentRequest?>> action) { try { var item = await action(); return item is null ? NotFound() : NoContent(); } catch (InvalidOperationException error) { return BadRequest(new { error = error.Message }); } }
-    private static WorkOrderResponse ToResponse(WorkOrder x) => new(x.Id, x.Code, x.Kind, x.Status, x.Partner, x.Reference, x.Owner, x.Location, x.Sku, x.Quantity, x.Serial, x.Note, x.ReturnReason, x.Disposition, x.ScanVerified, x.UpdatedAt);
+    private static WorkOrderResponse ToResponse(WorkOrder x) => new(x.Id, x.Code, x.Kind, x.Status, x.Partner, x.Reference, x.Owner, x.Location, x.Sku, x.Quantity, x.Serial, x.Note, x.ReturnReason, x.Disposition, x.ScanVerified, x.UpdatedAt,
+        x.ProcurementPlanId is not null, x.ProcurementSerialRequired, x.ProcurementQcDelivery);
 }

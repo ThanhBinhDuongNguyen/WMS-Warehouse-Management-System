@@ -12,6 +12,8 @@ public class WmsDbContext(DbContextOptions<WmsDbContext> options) : DbContext(op
     public DbSet<WarehousePolicy> WarehousePolicies => Set<WarehousePolicy>();
     public DbSet<ReplenishmentRequest> ReplenishmentRequests => Set<ReplenishmentRequest>();
     public DbSet<OmsRelease> OmsReleases => Set<OmsRelease>();
+    public DbSet<ProcurementReceiptPlan> ProcurementReceiptPlans => Set<ProcurementReceiptPlan>();
+    public DbSet<ProcurementQcOutbox> ProcurementQcOutbox => Set<ProcurementQcOutbox>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,5 +23,12 @@ public class WmsDbContext(DbContextOptions<WmsDbContext> options) : DbContext(op
         modelBuilder.Entity<OmsReleaseLine>().HasKey(x => new { x.ReleaseId, x.DemandLineId });
         modelBuilder.Entity<OmsRelease>().HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.ReleaseId);
         modelBuilder.Entity<OmsReleaseLine>().HasOne(x => x.WorkOrder).WithOne().HasForeignKey<OmsReleaseLine>(x => x.WorkOrderId);
+        modelBuilder.Entity<ProcurementReceiptPlan>().HasIndex(x => new { x.LegalEntityId, x.WarehouseId, x.PurchaseOrderId }).IsUnique();
+        modelBuilder.Entity<WorkOrder>().HasIndex(x => new { x.ProcurementPlanId, x.ProcurementLineId });
+        modelBuilder.Entity<WorkOrder>().HasIndex(x => x.ProcurementParentWorkOrderId).IsUnique();
+        modelBuilder.Entity<WorkOrder>().HasOne<ProcurementReceiptPlan>().WithMany().HasForeignKey(x => x.ProcurementPlanId);
+        modelBuilder.Entity<ProcurementQcOutbox>().HasKey(x => x.WorkOrderId);
+        modelBuilder.Entity<ProcurementQcOutbox>().HasOne<WorkOrder>().WithOne().HasForeignKey<ProcurementQcOutbox>(x => x.WorkOrderId);
+        modelBuilder.Entity<ProcurementQcOutbox>().HasIndex(x => new { x.Status, x.NextAttemptTicks });
     }
 }

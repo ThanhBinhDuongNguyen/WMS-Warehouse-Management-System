@@ -19,6 +19,9 @@ export interface WorkItem {
   returnReason?: string;
   disposition?: "Restock" | "Repair" | "RTV" | "Dispose";
   scanVerified?: boolean;
+  fromProcurement?: boolean;
+  procurementSerialRequired?: boolean;
+  procurementQcDelivery?: string;
   handoverRef?: string;
 }
 

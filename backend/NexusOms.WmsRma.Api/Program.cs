@@ -10,6 +10,9 @@ builder.Services.AddProblemDetails();
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.JsonSerializerOptions.MaxDepth = 32);
 builder.Services.AddDbContext<WmsDbContext>(options => options.UseSqlite(builder.Configuration.GetConnectionString("WmsDb")));
 builder.Services.AddScoped<WmsService>();
+builder.Services.AddHttpClient("procurement-h02", client => client.Timeout = TimeSpan.FromSeconds(12))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<ProcurementQcDelivery>();
 builder.Services.AddHttpContextAccessor();
 builder.AddWmsSecurity();
 builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -20,8 +20,39 @@ public class WorkOrder
     public bool StockPosted { get; set; }
     public WorkStockHold StockHold { get; set; }
     public Guid? ReplenishmentRequestId { get; set; }
+    public Guid? ProcurementPlanId { get; set; }
+    public Guid? ProcurementParentWorkOrderId { get; set; }
+    public string? ProcurementLineId { get; set; }
+    public int? ProcurementExpectedQuantity { get; set; }
+    public bool ProcurementSerialRequired { get; set; }
+    public string? ProcurementQcDelivery { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public class ProcurementReceiptPlan
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string LegalEntityId { get; set; }
+    public required string WarehouseId { get; set; }
+    public required string PurchaseOrderId { get; set; }
+    public int PurchaseOrderVersion { get; set; }
+    public required string PayloadHash { get; set; }
+    public required string CorrelationId { get; set; }
+}
+
+public class ProcurementQcOutbox
+{
+    public Guid WorkOrderId { get; set; }
+    public required string MessageId { get; set; }
+    public required string CorrelationId { get; set; }
+    public required string IdempotencyKey { get; set; }
+    public required string PayloadJson { get; set; }
+    public int Attempts { get; set; }
+    public long NextAttemptTicks { get; set; }
+    public long LeaseUntilTicks { get; set; }
+    public string Status { get; set; } = "Pending";
+    public string? LastError { get; set; }
 }
 
 public class OmsRelease

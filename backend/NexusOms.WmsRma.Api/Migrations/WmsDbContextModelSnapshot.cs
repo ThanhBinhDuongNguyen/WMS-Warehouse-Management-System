@@ -114,6 +114,87 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.ToTable("OmsReleaseLine");
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementQcOutbox", b =>
+                {
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LeaseUntilTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("NextAttemptTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkOrderId");
+
+                    b.HasIndex("Status", "NextAttemptTicks");
+
+                    b.ToTable("ProcurementQcOutbox");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementReceiptPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LegalEntityId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PurchaseOrderId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PurchaseOrderVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegalEntityId", "WarehouseId", "PurchaseOrderId")
+                        .IsUnique();
+
+                    b.ToTable("ProcurementReceiptPlans");
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReplenishmentRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -239,6 +320,24 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ProcurementExpectedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProcurementLineId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProcurementParentWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProcurementPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProcurementQcDelivery")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ProcurementSerialRequired")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
 
@@ -279,6 +378,11 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("ProcurementParentWorkOrderId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcurementPlanId", "ProcurementLineId");
+
                     b.ToTable("WorkOrders");
                 });
 
@@ -297,6 +401,22 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementQcOutbox", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithOne()
+                        .HasForeignKey("NexusOms.WmsRma.Api.Domain.ProcurementQcOutbox", "WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrder", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.ProcurementReceiptPlan", null)
+                        .WithMany()
+                        .HasForeignKey("ProcurementPlanId");
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsRelease", b =>

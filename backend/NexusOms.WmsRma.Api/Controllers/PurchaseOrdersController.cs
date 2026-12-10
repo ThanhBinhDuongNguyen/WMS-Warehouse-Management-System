@@ -1,0 +1,40 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
+using NexusOms.WmsRma.Api.Contracts;
+using NexusOms.WmsRma.Api.Services;
+
+namespace NexusOms.WmsRma.Api.Controllers;
+
+[ApiController]
+[Route("internal/contracts/H01/commands")]
+public sealed class PurchaseOrdersController(WmsService service, IConfiguration config) : ControllerBase
+{
+    [HttpPost]
+    [RequestSizeLimit(256_000)]
+    public async Task<IActionResult> Receive(PurchaseOrderEnvelope envelope, CancellationToken ct)
+    {
+        if (!config.GetValue<bool>("ProcurementIntegration:Enabled")) return NotFound();
+        var token = config["ProcurementIntegration:InboundToken"];
+        var header = Request.Headers.Authorization.ToString();
+        if (string.IsNullOrWhiteSpace(token) || !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
+            !CryptographicOperations.FixedTimeEquals(Hash(token), Hash(header[7..]))) return Unauthorized();
+
+        if (envelope.LegalEntityId != config["ProcurementIntegration:LegalEntityId"] ||
+            envelope.Data.WarehouseId != config["ProcurementIntegration:WarehouseId"]) return StatusCode(403);
+
+        var location = config["ProcurementIntegration:ReceivingLocation"];
+        if (string.IsNullOrWhiteSpace(location)) return StatusCode(503);
+        try
+        {
+            var id = await service.ImportPurchaseOrderAsync(envelope, location, ct);
+            return Ok(new { messageId = envelope.MessageId, contractId = "H01", schemaVersion = 2,
+                correlationId = envelope.CorrelationId, processedAt = DateTime.UtcNow.ToString("O"),
+                outcome = "ACCEPTED", data = new { receivingPlanId = id.ToString() } });
+        }
+        catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
+        catch (InvalidOperationException error) { return Conflict(new { error = error.Message }); }
+    }
+
+    private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
+}

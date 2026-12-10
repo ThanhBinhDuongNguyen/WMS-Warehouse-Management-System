@@ -23,3 +23,5 @@ Tạo thêm Operator và Viewer. Kiểm tra nhập kho, QC, put-away, giữ tồ
 ## Phần cần cấu hình thêm
 
 Tích hợp OMS là tùy chọn khi chạy riêng.
+
+Kết nối Procurement cũng tắt mặc định. Khi bật, cấp `ProcurementIntegration__Enabled=true`, `ProcurementIntegration__InboundToken`, `ProcurementIntegration__OutboundToken`, `ProcurementIntegration__LegalEntityId`, `ProcurementIntegration__WarehouseId`, `ProcurementIntegration__ReceivingLocation` và `ProcurementIntegration__H02Endpoint`. URL H02 trỏ đến `/internal/contracts/H02/events` của Procurement. H01 vào WMS qua `/internal/contracts/H01/commands`. Điểm nhận dùng vị trí được cấu hình; SKU phải có trong danh mục WMS. Phiếu giữ số đặt trên server, nhân viên nhập số đếm và số loại. Việc cất hàng chỉ mở sau khi Procurement chấp nhận QC.
