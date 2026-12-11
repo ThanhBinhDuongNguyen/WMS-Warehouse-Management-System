@@ -114,6 +114,35 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.ToTable("OmsReleaseLine");
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementPlanChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Prepared'");
+
+                    b.ToTable("ProcurementPlanChanges");
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementQcOutbox", b =>
                 {
                     b.Property<Guid>("WorkOrderId")
@@ -401,6 +430,15 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementPlanChange", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.ProcurementReceiptPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ProcurementQcOutbox", b =>

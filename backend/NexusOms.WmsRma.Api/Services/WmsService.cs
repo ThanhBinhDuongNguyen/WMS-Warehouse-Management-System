@@ -95,6 +95,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         var item = await db.WorkOrders.FindAsync(id);
         if (item is null) return null;
         EnsureEditable(item);
+        await EnsureReceiptPlanNotHeldAsync(item);
         var expected = string.IsNullOrWhiteSpace(item.Serial) ? item.Sku : item.Serial;
         if (string.IsNullOrWhiteSpace(code) || !string.Equals(code.Trim(), expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Mã quét không khớp SKU hoặc serial đã khai báo.");
@@ -125,6 +126,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         }
         if (item.Status == request.Status) return item;
         EnsureEditable(item);
+        await EnsureReceiptPlanNotHeldAsync(item);
         ValidateTransition(item, request);
         if (request.Status == WorkStatus.ReadyToPutAway && item.ProcurementPlanId is not null)
         {

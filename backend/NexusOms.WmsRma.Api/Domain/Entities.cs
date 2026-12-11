@@ -41,6 +41,15 @@ public class ProcurementReceiptPlan
     public required string CorrelationId { get; set; }
 }
 
+public class ProcurementPlanChange
+{
+    public Guid Id { get; set; }
+    public Guid PlanId { get; set; }
+    public required string PayloadHash { get; set; }
+    public required string Status { get; set; }
+    public string? Reason { get; set; }
+}
+
 public class ProcurementQcOutbox
 {
     public Guid WorkOrderId { get; set; }

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const [procurementDll, wmsDll] = process.argv.slice(2).map(path => resolve(path));
 if (!procurementDll || !wmsDll) throw new Error("Pass Procurement and WMS API DLL paths.");
@@ -100,6 +101,8 @@ function developmentAccounts() {
 const operations = {
   h01: { port: 65219, target: wms + "/internal/contracts/H01/commands", calls: [], dropped: false, enabled: true },
   h02: { port: 65220, target: procurement + "/internal/contracts/H02/events", calls: [], dropped: false, enabled: false },
+  changes: { port: 65221, target: wms + "/internal/contracts/H01/changes", calls: [], droppedPhases: new Set(), enabled: true,
+    holdCommit: false, holdPrepareAck: false, preparedWithoutAck: false },
 };
 const proxies = [];
 const address = key => "http://127.0.0.1:" + operations[key].port;
@@ -110,17 +113,24 @@ async function startProxy(op) {
     for await (const chunk of request) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString("utf8");
     op.calls.push(body);
-    if (!op.enabled) { response.writeHead(503).end(); return; }
+    const phase = op.droppedPhases ? JSON.parse(body).phase : null;
+    if (!op.enabled || phase === "commit" && op.holdCommit) { response.writeHead(503).end(); return; }
     try {
       const upstream = await fetch(op.target, { method: "POST", body, headers: {
         Authorization: request.headers.authorization,
         "Content-Type": "application/json",
-        "Idempotency-Key": request.headers["idempotency-key"],
+        ...(request.headers["idempotency-key"] && { "Idempotency-Key": request.headers["idempotency-key"] }),
       }, signal: AbortSignal.timeout(8000) });
       const reply = await upstream.text();
-      if (upstream.ok && !op.dropped) {
+      if (upstream.ok && phase === "prepare" && op.holdPrepareAck && JSON.parse(reply).outcome === "ACCEPTED") {
+        op.preparedWithoutAck = true;
+        response.writeHead(503).end();
+        return;
+      }
+      if (upstream.ok && (phase ? !op.droppedPhases.has(phase) : !op.dropped)) {
         // The real receiver committed, but the sender lost the first acknowledgement.
         op.dropped = true;
+        if (phase) op.droppedPhases.add(phase);
         response.destroy();
         return;
       }
@@ -149,6 +159,7 @@ try {
     ...developmentAccounts(),
     Outbox__Enabled: "true", Outbox__H01Endpoint: address("h01"), Outbox__BearerToken: inboundToken,
     Outbox__LegalEntities__0: legalEntityId, Outbox__ConnectedWarehouseId: warehouseId,
+    Outbox__H01ChangesEndpoint: address("changes"),
     IntegrationClients__wms__Token: outboundToken, IntegrationClients__wms__Source: "WMS",
     IntegrationClients__wms__LegalEntities__0: legalEntityId, IntegrationClients__wms__Warehouses__0: warehouseId,
     ConnectionStrings__ProcurementDb: "Data Source=" + join(work, "procurement.db"),
@@ -266,7 +277,127 @@ try {
   assert.equal(Number(finalLine.openQuantity), 0);
   assert.equal(Number(finalLine.acceptedQuantity), ordered);
   assert.equal((await stock()).onHand, before.onHand + ordered);
-  console.log("Procurement ↔ WMS passed " + checks + " HTTP checks with isolated data, retries, blind QC and partial receipts.");
+
+  async function issueTestPo(suffix, quantity) {
+    const pr = await buyer("/requests", { legalEntityId, code: "PR-" + suffix, costCenter: "OPS", currency,
+      needByUtc: nextMonth.toISOString(), lines: [{ skuId: sku, uom: "EA", quantity, unitPriceMinor }] });
+    await buyer("/requests/" + pr.id + "/submit", { expectedVersion: 1 });
+    await reviewer("/requests/" + pr.id + "/approve", { expectedVersion: 2, reason: "Independent PO change test" });
+    const source = (await buyer("/requests/" + pr.id)).lines[0];
+    const code = "PO-" + suffix;
+    const staged = await buyer("/imports/po-csv/preview", { legalEntityId,
+      csv: ["legalEntityId,vendorId,poId,poVersion,poLineId,warehouseId,skuId,qty,unitPriceMinor,currency",
+        [legalEntityId, vendor, code, 1, "L1", warehouseId, sku, quantity, unitPriceMinor, currency].join(",")].join("\n"),
+      paymentTerms: "DueOnReceipt", approvedRequestLines: { L1: source.id },
+    });
+    await buyer("/imports/" + staged.id + "/commit", { expectedVersion: 1, checksum: staged.checksum });
+    const item = (await buyer("/orders?legalEntityId=" + legalEntityId)).items.find(x => x.code === code);
+    await buyer("/orders/" + item.id + "/issue", { expectedVersion: 1 });
+    await waitFor(async () => (await admin("/outbox?legalEntityId=" + legalEntityId))
+      .find(x => x.contractId === "H01" && x.businessKey.startsWith(item.id + ":") && x.deliveryStatus === "Acknowledged"), "new PO handoff");
+    return { item, source, code };
+  }
+
+  const related = async code => (await warehouse("/work-orders")).filter(item => item.reference === code);
+  const poDetail = item => buyer("/orders/" + item.id);
+  async function cancelQuantity(item, quantity) {
+    const latest = await poDetail(item);
+    const cancellation = await buyer("/orders/" + item.id + "/cancel-open", {
+      expectedVersion: latest.version, reason: "Cancel unused commitment", evidenceReference: "Warehouse change UAT",
+      lines: [{ purchaseOrderLineId: latest.lines[0].id, quantity }],
+    });
+    const pending = await reviewer("/orders/cancellations/" + cancellation.id + "/approve",
+      { expectedVersion: cancellation.version, evidenceReference: "Independent approval" }, { status: 202 });
+    assert.equal(pending.status, "PendingWarehouse");
+    return cancellation;
+  }
+  const changeStatus = async (item, kind, id) =>
+    (await buyer("/orders/" + item.id + "/" + kind)).find(row => row.id === id)?.status;
+  const waitChange = (item, kind, id, status) =>
+    waitFor(async () => await changeStatus(item, kind, id) === status, kind + " " + status);
+
+  const amend = await issueTestPo("CHANGE-UAT", 10);
+  const [oldReceipt] = await related(amend.code);
+  const prior = await poDetail(amend.item);
+  const proposed = await buyer("/orders/" + amend.item.id + "/amend", {
+    expectedVersion: prior.version, supplierId: supplier.id, paymentTerms: "Net30", allowsAdvance: false,
+    reason: "Reduce before warehouse handling", evidenceReference: "Amendment UAT",
+    lines: [{ purchaseRequestLineId: amend.source.id, quantity: 9, unitPriceMinor }],
+  });
+  operations.changes.enabled = false;
+  operations.changes.holdCommit = true;
+  const queued = await reviewer("/orders/amendments/" + proposed.id + "/approve",
+    { expectedVersion: proposed.version, evidenceReference: "Independent amendment approval" }, { status: 202 });
+  assert.equal(queued.status, "PendingWarehouse");
+  await waitFor(() => operations.changes.calls.length > 0, "offline WMS change attempt");
+  assert.equal(Number((await poDetail(amend.item)).lines[0].openQuantity), 10);
+  assert.equal((await warehouse("/work-orders/" + oldReceipt.id)).status, "Scheduled");
+  operations.changes.enabled = true;
+  await waitChange(amend.item, "amendments", proposed.id, "PendingWarehouseCommit");
+  await warehouse("/work-orders/" + oldReceipt.id + "/transition", { status: "QcPending" }, { status: 400 });
+  operations.changes.holdCommit = false;
+  await waitChange(amend.item, "amendments", proposed.id, "Approved");
+  assert.equal(Number((await poDetail(amend.item)).lines[0].openQuantity), 9);
+  assert.equal((await warehouse("/work-orders/" + oldReceipt.id)).status, "Cancelled");
+  assert.ok(operations.changes.droppedPhases.has("prepare") && operations.changes.droppedPhases.has("commit"));
+  const amendWire = operations.changes.calls.map(body => JSON.parse(body)).find(x => x.phase === "commit" && x.change.id === proposed.id);
+  const warehouseApi = client(wms, { Authorization: "Bearer " + inboundToken });
+  await warehouseApi.request("/internal/contracts/H01/changes", { ...amendWire, change: {
+    ...amendWire.change, lines: amendWire.change.lines.map(line => ({ ...line, quantity: 3 })),
+  } }, { status: 409 });
+  const currentReceipt = (await related(amend.code)).find(row => row.status === "Scheduled");
+  assert.equal(currentReceipt.quantity, 0);
+  const oldWire = operations.h01.calls.map(body => JSON.parse(body)).find(x => x.data.poId === amend.code);
+  await warehouseApi.request("/internal/contracts/H01/commands", oldWire);
+  assert.equal((await related(amend.code)).length, 2);
+
+  const currentPath = "/work-orders/" + currentReceipt.id;
+  await warehouse(currentPath + "/transition", { status: "QcPending" });
+  const busyCancellation = await cancelQuantity(amend.item, 1);
+  await waitChange(amend.item, "cancellations", busyCancellation.id, "WarehouseRejected");
+  assert.equal(Number((await poDetail(amend.item)).lines[0].openQuantity), 9);
+  await warehouse(currentPath + "/scan", { code: sku });
+  await warehouse(currentPath + "/transition", { status: "ReadyToPutAway", countedQuantity: 8, rejectedQuantity: 0 });
+  await waitFor(async () => (await warehouse(currentPath)).procurementQcDelivery === "Acknowledged", "QC on amended revision");
+  const remainder = (await related(amend.code)).find(row => row.status === "Scheduled");
+  const partialCancellation = await cancelQuantity(amend.item, 1);
+  await waitChange(amend.item, "cancellations", partialCancellation.id, "Approved");
+  assert.equal((await warehouse("/work-orders/" + remainder.id)).status, "Cancelled");
+  const partialLine = (await poDetail(amend.item)).lines[0];
+  assert.equal(Number(partialLine.openQuantity), 0);
+  assert.equal(Number(partialLine.acceptedQuantity), 8);
+  assert.equal(Number(partialLine.cancelledQuantity), 1);
+  await warehouse(currentPath + "/transition", { status: "PutAway" });
+  assert.equal((await stock()).onHand, before.onHand + ordered + 8);
+
+  const whole = await issueTestPo("CANCEL-UAT", 2);
+  const cancelAll = await cancelQuantity(whole.item, 2);
+  await waitChange(whole.item, "cancellations", cancelAll.id, "Approved");
+  assert.equal((await poDetail(whole.item)).status, "Cancelled");
+  assert.equal((await related(whole.code))[0].status, "Cancelled");
+  assert.equal((await stock()).onHand, before.onHand + ordered + 8);
+
+  const stale = await issueTestPo("ABORT-UAT", 2);
+  const [releasedReceipt] = await related(stale.code);
+  operations.changes.holdPrepareAck = true;
+  const staleCancellation = await cancelQuantity(stale.item, 2);
+  await waitFor(() => operations.changes.preparedWithoutAck, "WMS holds the original revision");
+  const procurementDb = new DatabaseSync(join(work, "procurement.db"), { timeout: 5000 });
+  try {
+    // Inject a competing local revision after the real WMS hold and before its acknowledgement.
+    const versionBump = procurementDb.prepare("UPDATE PurchaseOrders SET Version = Version + 1 WHERE Code = ? AND LegalEntityId = ?");
+    assert.equal(versionBump.run(stale.code, legalEntityId).changes, 1);
+  } finally {
+    procurementDb.close();
+  }
+  operations.changes.holdPrepareAck = false;
+  await waitChange(stale.item, "cancellations", staleCancellation.id, "WarehouseRejected");
+  assert.ok(operations.changes.calls.map(body => JSON.parse(body))
+    .some(x => x.phase === "abort" && x.change.id === staleCancellation.id));
+  assert.equal(Number((await poDetail(stale.item)).lines[0].openQuantity), 2);
+  await warehouse("/work-orders/" + releasedReceipt.id + "/transition", { status: "QcPending" });
+  assert.equal((await stock()).onHand, before.onHand + ordered + 8);
+  console.log("Procurement ↔ WMS passed " + checks + " HTTP checks with isolated data, retries, blind QC, partial receipts and rollback.");
 } catch (error) {
   for (const [app, logs] of output) console.error(app + "\n" + logs);
   throw error;
