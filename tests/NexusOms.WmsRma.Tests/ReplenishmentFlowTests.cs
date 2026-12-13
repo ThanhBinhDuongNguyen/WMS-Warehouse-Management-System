@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NexusOms.WmsRma.Api.Contracts;
 using NexusOms.WmsRma.Api.Data;
@@ -41,15 +41,18 @@ public class ReplenishmentFlowTests
             await service.TransitionAsync(receipt.Id, new(WorkStatus.QcPending));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.VerifyScanAsync(receipt.Id, "BARCODE-OTHER"));
+            await service.RecordReceiptCountAsync(receipt.Id,new(1,5,true,"Locked count sheet",null,Guid.NewGuid(),0));
             await service.VerifyScanAsync(receipt.Id, "TEST");
-            await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway));
-            await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway));
+            await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway,CountedQuantity:5,RejectedQuantity:0));
+            await service.TransitionAsync(receipt.Id, new(WorkStatus.ReadyToPutAway,CountedQuantity:5,RejectedQuantity:0));
             Assert.Equal(ReplenishmentStatus.Submitted, proposal.Status);
-            Assert.Equal(10, (await db.InventoryBalances.SingleAsync()).OnHand);
+            Assert.Equal(15, (await db.InventoryBalances.SingleAsync()).OnHand);
+            Assert.Equal(5, (await db.InventoryBalances.SingleAsync()).Quarantine);
             await service.TransitionAsync(receipt.Id, new(WorkStatus.PutAway));
             await service.TransitionAsync(receipt.Id, new(WorkStatus.PutAway));
             Assert.Equal(ReplenishmentStatus.Closed, proposal.Status);
-            Assert.Equal(1, await db.StockMovements.CountAsync());
+            Assert.Equal(2, await db.StockMovements.CountAsync());
+            Assert.Equal(0, (await db.InventoryBalances.SingleAsync()).Quarantine);
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(receipt.Id, new(WorkStatus.Cancelled, Reason: "Too late")));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(receipt.Id, new("P", "R", "U", "A", "TEST", 9, null, null, null)));
         }

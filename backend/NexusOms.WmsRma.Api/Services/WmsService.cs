@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NexusOms.WmsRma.Api.Contracts;
@@ -7,7 +7,7 @@ using NexusOms.WmsRma.Api.Domain;
 
 namespace NexusOms.WmsRma.Api.Services;
 
-public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context = null)
+public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context = null,IConfiguration? sourceConfiguration=null)
 {
     private string Actor => context?.HttpContext?.User.Identity?.Name ?? "local-operator";
 
@@ -34,10 +34,11 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         return item;
     }
 
-    private async Task<WorkOrder> AddWorkOrderAsync(CreateWorkOrderRequest request)
+    private async Task<WorkOrder> AddWorkOrderAsync(CreateWorkOrderRequest request,string origin="Local")
     {
-        if (request.Quantity <= 0 || string.IsNullOrWhiteSpace(request.Sku) || string.IsNullOrWhiteSpace(request.Location))
-            throw new InvalidOperationException("Cần SKU, vị trí và số lượng lớn hơn 0.");
+        if (request.Quantity <= 0 || string.IsNullOrWhiteSpace(request.Sku) || string.IsNullOrWhiteSpace(request.Location)||string.IsNullOrWhiteSpace(request.Partner)||string.IsNullOrWhiteSpace(request.Reference)||string.IsNullOrWhiteSpace(request.Owner)||new[]{request.Sku,request.Location,request.Partner,request.Reference,request.Owner}.Any(x=>x.Length>200)||request.Note?.Length>2000||request.ReturnReason?.Length>2000)
+            throw new InvalidOperationException("Cần SKU, vị trí, đối tác, chứng từ, phụ trách và lượng dương; trường mã tối đa 200 ký tự, ghi chú 2.000 ký tự.");
+        if(!string.IsNullOrWhiteSpace(request.Serial))SerialKeys(request.Serial);
         var status = request.Kind switch
         {
             WorkKind.Receipt => WorkStatus.Scheduled,
@@ -47,62 +48,72 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         };
         var item = new WorkOrder
         {
-            Code = await NextCodeAsync(request.Kind), Kind = request.Kind, Status = status,
+            CreatedBy = Actor, Code = await NextCodeAsync(request.Kind), Kind = request.Kind, Status = status,
             Partner = request.Partner, Reference = request.Reference, Owner = request.Owner,
-            Location = request.Location.Trim(), Sku = request.Sku.Trim(), Quantity = request.Quantity, Note = request.Note
+            Location = request.Location.Trim(), Sku = request.Sku.Trim(), Quantity = request.Quantity, Note = request.Note, Serial = request.Serial, SerialRequired = request.SerialRequired || !string.IsNullOrWhiteSpace(request.Serial) || await SerialSkuAsync(request.Sku.Trim()), ReturnReason = request.ReturnReason
         };
+        await RequirePlanWriterAsync(item.Kind,origin);
         if (item.Kind == WorkKind.Delivery) await ReserveAsync(item);
         else await BalanceAsync(item.Sku, item.Location, allowNewLocation: true);
         db.WorkOrders.Add(item);
-        Audit("Created", $"{item.Code} được tạo.");
+        Audit("Created", $"{item.Code} được tạo.", item.Id);
         return item;
     }
 
     public async Task<WorkOrder?> UpdateAsync(Guid id, UpdateWorkOrderRequest request)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var item = await db.WorkOrders.FindAsync(id);
+        var item = await db.WorkOrders.Include(x=>x.Inspection).SingleOrDefaultAsync(x=>x.Id==id);
         if (item is null) return null;
         if (item.ProcurementPlanId is not null) throw new InvalidOperationException("Thông tin PO được quản lý tại Procurement.");
         EnsureEditable(item);
-        if (request.Quantity <= 0 || string.IsNullOrWhiteSpace(request.Sku) || string.IsNullOrWhiteSpace(request.Location))
+        var quantity=request.Quantity??(item.Kind==WorkKind.Receipt?item.Quantity:0);
+        if (quantity <= 0 || string.IsNullOrWhiteSpace(request.Sku) || string.IsNullOrWhiteSpace(request.Location))
             throw new InvalidOperationException("Cần SKU, vị trí và số lượng lớn hơn 0.");
-        var stockFieldsChanged = request.Sku.Trim() != item.Sku || request.Quantity != item.Quantity || request.Location.Trim() != item.Location;
+        if(request.Reference!=item.Reference&&(item.Kind==WorkKind.Rma&&item.Status!=WorkStatus.AwaitingReceipt||item.Kind==WorkKind.Delivery&&item.Status!=WorkStatus.Reserved||item.Kind==WorkKind.Receipt&&item.Inspection is not null))throw new InvalidOperationException("Chứng từ nguồn đã khóa theo bước nhận/lấy hàng; không đổi đơn gốc trong chuỗi serial.");
+        var stockFieldsChanged = request.Sku.Trim() != item.Sku || quantity != item.Quantity || request.Location.Trim() != item.Location;
+        if(stockFieldsChanged||request.Reference!=item.Reference||request.Partner!=item.Partner)await RequirePlanWriterAsync(item.Kind,"Local");
+        if(item.Kind==WorkKind.Rma&&item.RmaShopId is not null&&(stockFieldsChanged||request.Reference!=item.Reference))throw new InvalidOperationException("Đơn/dòng hàng đã nối nguồn tài chính; không sửa SKU, lượng, vị trí hoặc đơn gốc trên hồ sơ này.");
         if (stockFieldsChanged && (item.ReplenishmentRequestId is not null || item.StockHold != WorkStockHold.None ||
             item.Status is not (WorkStatus.Scheduled or WorkStatus.AwaitingReceipt or WorkStatus.Reserved)))
             throw new InvalidOperationException("Không thể đổi SKU, vị trí hoặc số lượng khi đã giữ tồn hoặc bắt đầu xử lý.");
+        if(stockFieldsChanged && await db.ReceiptInspections.AnyAsync(x=>x.WorkOrderId==id)) throw new InvalidOperationException("Lượt đếm đã khóa; không đổi dữ liệu tồn trên phiếu.");
         if (stockFieldsChanged) await BalanceAsync(request.Sku.Trim(), request.Location.Trim(), allowNewLocation: item.Kind != WorkKind.Delivery);
-        if (stockFieldsChanged || request.Serial != item.Serial) item.ScanVerified = false;
+        if(request.Serial!=item.Serial && (item.Kind==WorkKind.Delivery&&item.Status!=WorkStatus.Reserved||item.Kind==WorkKind.Rma&&item.Status!=WorkStatus.AwaitingReceipt||item.Kind==WorkKind.Receipt&&item.Inspection is not null))throw new InvalidOperationException("Serial đã khóa theo bước nhận/lấy hàng; không ghi đè chuỗi đã bắt đầu.");
+        if(!string.IsNullOrWhiteSpace(request.Serial)){SerialKeys(request.Serial);item.SerialRequired=true;}
+        if (stockFieldsChanged || request.Serial != item.Serial) {item.ScanVerified = false;item.ScannedSerialsJson="[]";}
         item.Partner = request.Partner;
         item.Reference = request.Reference;
         item.Owner = request.Owner;
         item.Location = request.Location.Trim();
         item.Sku = request.Sku.Trim();
-        item.Quantity = request.Quantity;
+        item.Quantity = quantity;
         item.Note = request.Note;
         item.Serial = request.Serial;
         item.ReturnReason = request.ReturnReason;
         item.UpdatedAt = DateTimeOffset.UtcNow;
-        Audit("Updated", $"{item.Code} được cập nhật.");
+        Audit("Updated", $"{item.Code} được cập nhật.", item.Id);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return item;
     }
 
-    public async Task<WorkOrder?> VerifyScanAsync(Guid id, string code)
+    public async Task<WorkOrder?> VerifyScanAsync(Guid id, string code, string? location = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var item = await db.WorkOrders.FindAsync(id);
+        var item = await db.WorkOrders.Include(x=>x.Inspection).SingleOrDefaultAsync(x=>x.Id==id);
         if (item is null) return null;
         EnsureEditable(item);
         await EnsureReceiptPlanNotHeldAsync(item);
+        if(item.Kind==WorkKind.Delivery && context?.HttpContext?.User.Identity?.IsAuthenticated==true && location?.Trim()!=item.Location)throw new InvalidOperationException("Cần quét/xác nhận đúng vị trí lấy hàng.");
+        if(await ScanSerialAsync(item,code,location)){item.UpdatedAt=DateTimeOffset.UtcNow;Audit("Barcode verified",item.Code,item.Id);await db.SaveChangesAsync();await transaction.CommitAsync();return item;}
         var expected = string.IsNullOrWhiteSpace(item.Serial) ? item.Sku : item.Serial;
         if (string.IsNullOrWhiteSpace(code) || !string.Equals(code.Trim(), expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Mã quét không khớp SKU hoặc serial đã khai báo.");
         if (item.ScanVerified) return item;
         item.ScanVerified = true;
         item.UpdatedAt = DateTimeOffset.UtcNow;
-        Audit("Barcode verified", item.Code);
+        Audit("Barcode verified", item.Code, item.Id);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return item;
@@ -111,7 +122,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
     public async Task<WorkOrder?> TransitionAsync(Guid id, TransitionRequest request)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var item = await db.WorkOrders.FindAsync(id);
+        var item = await db.WorkOrders.Include(x=>x.Inspection).SingleOrDefaultAsync(x=>x.Id==id);
         if (item is null) return null;
         if (item.ProcurementPlanId is not null)
         {
@@ -128,21 +139,43 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         EnsureEditable(item);
         await EnsureReceiptPlanNotHeldAsync(item);
         ValidateTransition(item, request);
+        if(item.Kind==WorkKind.Rma&&context?.HttpContext?.User.Identity?.IsAuthenticated==true&&request.Status is WorkStatus.QcAccepted or WorkStatus.QcHold or WorkStatus.Restocked or WorkStatus.Disposed&&!await db.WorkOrderEvidence.AnyAsync(x=>x.WorkOrderId==item.Id))throw new InvalidOperationException("QC/định đoạt RMA cần ảnh hoặc biên bản đã tải lên hồ sơ.");
+        if(item.Kind==WorkKind.Receipt && request.Status==WorkStatus.ReadyToPutAway)
+        {
+            var receiptCount=await CheckReceiptCountForQcAsync(item,request);
+            receiptCount.RejectedQuantity=request.RejectedQuantity;receiptCount.Version++;
+            await RegisterReceiptSerialsAsync(item,request);
+            if(item.ProcurementPlanId is null) { item.Quantity=request.CountedQuantity!.Value-request.RejectedQuantity!.Value; if(item.Quantity==0)request=request with{Status=WorkStatus.QcHold}; }
+        }
+        if (context?.HttpContext?.User?.Identity?.IsAuthenticated == true) {
+            if(request.Status is WorkStatus.ReadyToPutAway or WorkStatus.QcAccepted or WorkStatus.QcHold) {
+                if(item.CreatedBy==Actor||item.ReceivedBy==Actor)throw new InvalidOperationException("Người lập, người nhận vật lý và người kiểm QC phải độc lập.");
+                item.QcBy=Actor;
+                if(item.Kind==WorkKind.Rma){item.LastQcStatus=request.Status;item.LastQcAt=DateTimeOffset.UtcNow;}
+            }
+            if(request.Status is WorkStatus.Restocked or WorkStatus.Disposed)
+                if(item.CreatedBy==Actor||item.QcBy==Actor||item.ReceivedBy==Actor)throw new InvalidOperationException("Người chốt xử lý hàng hoàn phải khác người lập và người QC.");
+        }
         if (request.Status == WorkStatus.ReadyToPutAway && item.ProcurementPlanId is not null)
         {
             await RecordProcurementQcAsync(item, request);
             if (item.Quantity == 0) request = request with { Status = WorkStatus.QcHold };
         }
 
+        if(item.Kind==WorkKind.Delivery&&request.Status==WorkStatus.Picking)await ReserveDeliverySerialsAsync(item);
+        if(item.Kind==WorkKind.Rma&&request.Status==WorkStatus.PhysicallyReceived)await CheckReturnSerialsAsync(item);
+        if(item.Kind==WorkKind.Rma&&request.Status is WorkStatus.QcAccepted or WorkStatus.Restocked&&item.SerialIssue is not null)throw new InvalidOperationException(item.SerialIssue);
+        if(item.Kind==WorkKind.Rma&&request.Status==WorkStatus.Disposed&&item.SerialIssue is not null&&!await db.WorkOrderEvidence.AnyAsync(x=>x.WorkOrderId==item.Id))throw new InvalidOperationException("Điều tra sai serial cần ảnh hoặc chứng từ trước khi chốt xử lý.");
         if (item.Kind == WorkKind.Delivery && item.StockHold == WorkStockHold.None &&
             request.Status is WorkStatus.Picking or WorkStatus.Packed or WorkStatus.HandedOver)
             await ReserveAsync(item);
         if (item.Kind == WorkKind.Rma && request.Status == WorkStatus.PhysicallyReceived)
-            await ReceiveReturnAsync(item);
+        { await ReceiveReturnAsync(item);item.ReceivedBy=Actor; }
         if (request.Status is WorkStatus.PutAway or WorkStatus.HandedOver or WorkStatus.Restocked or WorkStatus.Disposed)
-            await PostStockAsync(item, request.Status);
+        { await CompleteSerialMovementAsync(item,request.Status);await PostStockAsync(item, request.Status); }
         if (request.Status == WorkStatus.Cancelled)
         {
+            await ReleaseSerialReservationAsync(item);
             if (item.StockHold == WorkStockHold.Reserved)
             {
                 var row = await BalanceAsync(item.Sku, item.Location);
@@ -154,7 +187,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         if (item.ReplenishmentRequestId is Guid proposalId &&
             request.Status is WorkStatus.Cancelled or WorkStatus.PutAway)
         {
-            var proposal = await db.ReplenishmentRequests.FindAsync(proposalId);
+            var proposal = await db.ReplenishmentRequests.SingleOrDefaultAsync(x=>x.Id==proposalId);
             if (proposal is not null)
                 proposal.Status = request.Status == WorkStatus.PutAway ? ReplenishmentStatus.Closed : ReplenishmentStatus.Cancelled;
         }
@@ -162,7 +195,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         item.Status = request.Status;
         item.Disposition = request.Disposition ?? item.Disposition;
         item.UpdatedAt = DateTimeOffset.UtcNow;
-        Audit("Status changed", $"{item.Code} → {item.Status}.");
+        Audit("Status changed", $"{item.Code} → {item.Status}.", item.Id);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return item;
@@ -172,6 +205,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
     {
         if (request.Status == WorkStatus.Cancelled)
         {
+            if(item.Kind==WorkKind.Receipt&&item.Inspection?.PhysicalReceived==true)throw new InvalidOperationException("Hàng đã nhận vào cách ly không được hủy để xóa tồn; cần hồ sơ xử lý vật lý.");
             if (string.IsNullOrWhiteSpace(request.Reason))
                 throw new InvalidOperationException("Lý do hủy là bắt buộc.");
             if (item.Kind == WorkKind.Rma && item.Status != WorkStatus.AwaitingReceipt)
@@ -203,7 +237,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
             throw new InvalidOperationException($"Tồn khả dụng không đủ cho {item.Sku} tại {item.Location}.");
         row.Reserved += item.Quantity;
         item.StockHold = WorkStockHold.Reserved;
-        Audit("Reserved", $"{item.Code}: {item.Sku} tại {item.Location}, {item.Quantity}.");
+        Audit("Reserved", $"{item.Code}: {item.Sku} tại {item.Location}, {item.Quantity}.", item.Id);
     }
 
     private async Task ReceiveReturnAsync(WorkOrder item)
@@ -220,8 +254,18 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         var row = await BalanceAsync(item.Sku, item.Location, allowNewLocation: status is WorkStatus.PutAway or WorkStatus.Restocked);
         if (status == WorkStatus.PutAway)
         {
-            row.OnHand = checked(row.OnHand + item.Quantity);
-            Move(row, item.Quantity, StockMovementType.Receipt, item.Code, "Xác nhận cất hàng");
+            if(item.Inspection?.PhysicalReceived==true)
+            {
+                if(row.Quarantine<item.Quantity)throw new InvalidOperationException("Không đủ tồn nhận cách ly để cất hàng đã QC đạt.");
+                row.Quarantine-=item.Quantity;
+                Move(row,0,StockMovementType.Receipt,item.Code,"Cất hàng QC đạt: chuyển từ cách ly sang bán được, không nhận vật lý lần hai");
+            }
+            else
+            {
+                // Legacy receipts did not book physical stock when counting; do not rewrite their history.
+                row.OnHand = checked(row.OnHand + item.Quantity);
+                Move(row, item.Quantity, StockMovementType.Receipt, item.Code, "Xác nhận cất hàng từ phiên bản cũ");
+            }
         }
         else if (status == WorkStatus.HandedOver)
         {
@@ -278,12 +322,14 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         if (request.Quantity <= 0 || string.IsNullOrWhiteSpace(request.From) || string.IsNullOrWhiteSpace(request.To) ||
             request.From.Trim() == request.To.Trim())
             throw new InvalidOperationException("Điều chuyển không hợp lệ.");
+        request=request with{Sku=request.Sku.Trim(),From=request.From.Trim(),To=request.To.Trim()};
         await using var transaction = await db.Database.BeginTransactionAsync();
         var source = await BalanceAsync(request.Sku, request.From);
         SetPhysicalStock(source, (long)source.OnHand - request.Quantity);
         var target = await BalanceAsync(request.Sku, request.To, allowNewLocation: true);
         target.OnHand = checked(target.OnHand + request.Quantity);
         var reference = $"TRF-{Guid.NewGuid():N}";
+        await TransferSerialsAsync(request,reference);
         Move(source, -request.Quantity, StockMovementType.Transfer, reference, $"Điều chuyển đến {target.Location}");
         Move(target, request.Quantity, StockMovementType.Transfer, reference, $"Nhận điều chuyển từ {source.Location}");
         await db.SaveChangesAsync();
@@ -305,8 +351,9 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
             request.Sku is not null && string.IsNullOrWhiteSpace(request.Location))
             throw new InvalidOperationException("Cấu hình reorder cần có đủ SKU, vị trí và reorder level.");
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var policy = await db.WarehousePolicies.FindAsync(1) ?? new WarehousePolicy();
+        var policy = await db.WarehousePolicies.SingleOrDefaultAsync(x=>x.Id==1) ?? new WarehousePolicy();
         policy.SafetyBuffer = request.SafetyBuffer;
+        if(request.ReceiptCountTolerance is int tolerance) { if(tolerance<0||tolerance>1000000)throw new InvalidOperationException("Dung sai đếm phải từ 0 đến 1.000.000.");policy.ReceiptCountTolerance=tolerance; }
         if (db.Entry(policy).State == EntityState.Detached) db.WarehousePolicies.Add(policy);
         if (request.Sku is not null && request.ReorderLevel is int level)
         {
@@ -361,10 +408,12 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
     public async Task<ReplenishmentRequest?> SubmitReplenishmentAsync(Guid id)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var request = await db.ReplenishmentRequests.FindAsync(id);
+        var request = await db.ReplenishmentRequests.SingleOrDefaultAsync(x=>x.Id==id);
         if (request is null) return null;
         if (request.Status is ReplenishmentStatus.Submitted or ReplenishmentStatus.Closed) return request;
         if (request.Status != ReplenishmentStatus.Draft) throw new InvalidOperationException("Đề xuất đã hủy không thể xác nhận.");
+        if (context?.HttpContext?.User?.Identity?.IsAuthenticated == true && request.RequestedBy == Actor)
+            throw new InvalidOperationException("Người đề xuất và người duyệt bổ sung phải khác nhau.");
         var receipt = await AddWorkOrderAsync(new(WorkKind.Receipt, "Procurement", $"RPL/{request.Id.ToString()[..8].ToUpperInvariant()}",
             Actor, request.Location, request.Sku, request.Quantity, "Tạo từ đề xuất bổ sung cục bộ"));
         receipt.ReplenishmentRequestId = request.Id;
@@ -379,7 +428,7 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
     public async Task<ReplenishmentRequest?> CancelReplenishmentAsync(Guid id)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var request = await db.ReplenishmentRequests.FindAsync(id);
+        var request = await db.ReplenishmentRequests.SingleOrDefaultAsync(x=>x.Id==id);
         if (request is null) return null;
         if (request.Status != ReplenishmentStatus.Draft) throw new InvalidOperationException("Chỉ proposal Draft mới được hủy.");
         request.Status = ReplenishmentStatus.Cancelled;
@@ -409,8 +458,8 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         var release = new OmsRelease { Id = id, PayloadHash = hash };
         foreach (var line in lines)
         {
-            var workOrder = await AddWorkOrderAsync(new(WorkKind.Delivery, "OMS", command.DemandId,
-                "OMS", line.Location, line.SkuId, line.Qty, $"OMS release {id} / {line.DemandLineId}"));
+            var workOrder = await ConnectedWorkAsync(new(WorkKind.Delivery, "OMS", command.DemandId,
+                "OMS", line.Location, line.SkuId, line.Qty, $"OMS release {id} / {line.DemandLineId}"),$"{id}/{line.DemandLineId}");
             release.Lines.Add(new OmsReleaseLine { ReleaseId = id, DemandLineId = line.DemandLineId, WorkOrder = workOrder });
         }
         db.OmsReleases.Add(release);
@@ -459,13 +508,14 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         };
     }
 
-    private async Task<int> BufferAsync() => (await db.WarehousePolicies.FindAsync(1))?.SafetyBuffer ?? 2;
+    private async Task<int> BufferAsync() => (await db.WarehousePolicies.SingleOrDefaultAsync(x=>x.Id==1))?.SafetyBuffer ?? 2;
 
     private async Task<string> NextCodeAsync(WorkKind kind)
     {
         var prefix = kind switch { WorkKind.Receipt => "WH/IN", WorkKind.Delivery => "WH/OUT", _ => "RMA" };
-        var pending = db.ChangeTracker.Entries<WorkOrder>().Count(x => x.State == EntityState.Added && x.Entity.Kind == kind);
-        var number = await db.WorkOrders.CountAsync(x => x.Kind == kind) + pending + 1;
+        var saved=await db.WorkOrders.Where(x=>x.Kind==kind).Select(x=>x.Code).ToListAsync();
+        var pending=db.ChangeTracker.Entries<WorkOrder>().Where(x=>x.State==EntityState.Added&&x.Entity.Kind==kind).Select(x=>x.Entity.Code);
+        var number=saved.Concat(pending).Where(x=>x.StartsWith(prefix+"/",StringComparison.Ordinal)).Select(x=>int.TryParse(x.AsSpan(prefix.Length+1),out var n)?n:0).DefaultIfEmpty(0).Max()+1;
         return $"{prefix}/{number:00000}";
     }
 
@@ -476,6 +526,6 @@ public partial class WmsService(WmsDbContext db, IHttpContextAccessor? context =
         Audit(type.ToString(), $"{row.Sku} tại {row.Location}: {quantity:+#;-#;0} ({reference})");
     }
 
-    private void Audit(string action, string detail) =>
-        db.AuditEvents.Add(new AuditEvent { Action = action, Actor = Actor, Detail = detail });
+    private void Audit(string action, string detail, Guid? workOrderId = null) =>
+        db.AuditEvents.Add(new AuditEvent { Action = action, Actor = Actor, Detail = detail, WorkOrderId = workOrderId });
 }

@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NexusOms.WmsRma.Api.Contracts;
 using NexusOms.WmsRma.Api.Data;
@@ -17,6 +17,7 @@ public sealed class WarehouseWorkflowTests
         await using (var db = new WmsDbContext(options))
         {
             await db.Database.MigrateAsync();
+            db.SourceAuthorities.Add(new SourceAuthority{Dataset="DeliveryPlans",Mode="Connected"});
             db.InventoryBalances.AddRange(
                 new InventoryBalance { Sku = "TEST", Product = "Sample", Location = "A", OnHand = 10 },
                 new InventoryBalance { Sku = "TEST", Product = "Sample", Location = "B", OnHand = 20 });
@@ -102,6 +103,7 @@ public sealed class WarehouseWorkflowTests
             await using (var db = new WmsDbContext(options))
             {
                 await db.Database.MigrateAsync();
+                db.SourceAuthorities.Add(new SourceAuthority{Dataset="DeliveryPlans",Mode="Connected"});
                 db.InventoryBalances.Add(new InventoryBalance { Sku = "RACE", Product = "Test", Location = "A", OnHand = 8 });
                 await db.SaveChangesAsync();
             }

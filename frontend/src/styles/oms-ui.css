@@ -1,0 +1,97 @@
+/* OMS UI 2.0 — common visual primitives, copied into each independent repo. */
+.oms-shell-heading { flex: 1; min-width: 160px; color: var(--ink); }
+.oms-shell-heading strong { display: block; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: -.02em; }
+.oms-shell-heading span { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
+:is(.pim-topbar,.wms-topbar,.finance-topbar,.growth-column .toolbar,.procurement-page > div > header) {
+  min-height: var(--header-height); height: auto; flex-wrap: wrap; padding: 20px 32px; gap: 16px;
+}
+:is(.pim-navigation,.wms-navigation) { padding-top: 12px; }
+:is(.pim-navigation button,.wms-navigation a,.growth-sidebar-content nav button,.finance-nav-link,.procurement-sidebar nav button) {
+  min-height: 44px; border-radius: 8px; font-size: 14px; line-height: 1.5;
+}
+:is(.pim-navigation button,.wms-navigation a,.growth-sidebar-content nav button,.finance-nav-link,.procurement-sidebar nav button) svg { width: 18px; height: 18px; stroke-width: 2; }
+:is(.pim-navigation button,.wms-navigation a,.growth-sidebar-content nav button,.finance-nav-link,.procurement-sidebar nav button):hover { background: #1c222d; color: white; }
+:is(.pim-navigation button[aria-current=page],.wms-navigation a[aria-current=page],.growth-sidebar-content nav button.active,.finance-nav-link.is-active,.procurement-sidebar nav button[aria-current=page]) {
+  background: var(--brand); color: white; box-shadow: none;
+}
+:is(.nexus-sidebar-footer,.finance-sidebar-footer) { border-color: #1c222d; padding: 16px; }
+:is(.nexus-brand,.finance-brand) { min-height: 96px; }
+:is(.finance-nav-label,.growth-sidebar-content .sidebar-group > p) { color: var(--nav-muted); font-size: 11px; font-weight: 500; letter-spacing: .1em; }
+:is(.procurement-page,.pim-content,.wms-main,.growth-main,.finance-main-content) { color: var(--ink); }
+:is(.procurement-page,.pim-content,.wms-main,.growth-main,.finance-main-content) :is(h1,h2,h3,h4) { color: var(--ink); font-weight: 600; letter-spacing: -.02em; }
+:is(.pim-page-header h1,.wms-main h1,.finance-page-heading h1,.growth-column .page-intro h1) { font-size: 24px; line-height: 1.35; }
+:is(.pim-page-body,.pim-detail-main,.wms-main,.finance-main-content,.growth-column .app-layout) { padding: 32px; max-width: none; }
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) table { font-size: 14px; font-variant-numeric: tabular-nums; }
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) thead,
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) thead th { background: var(--canvas); color: var(--muted); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: normal; }
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) :is(th,td) { padding: 12px 16px; border-color: var(--line); }
+:is(.pim-list-panel,.finance-panel,.finance-report,.growth-column .panel.growth-panel,.growth-column .growth-chart-card) { border-radius: 12px; border-color: var(--line); box-shadow: var(--shadow-panel); background: var(--surface); }
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page,dialog:not(.nexus-drawer):not(.finance-mobile-drawer)) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) {
+  min-height: 42px; max-width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--surface); color: var(--ink); font-size: 14px;
+}
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) label:has(> input) { min-width: 0; }
+:is(.pim-primary-button,.pim-secondary-button,.finance-button,.finance-button-secondary,.finance-button-ghost,.growth-main .button) {
+  min-height: 42px; padding: 10px 16px; gap: 8px; border-radius: 8px; font-size: 14px; font-weight: 500; line-height: 1.5;
+}
+:is(.pim-primary-button,.finance-button,.growth-main .button.primary) { background: var(--brand); color: white; box-shadow: var(--shadow-panel); }
+:is(.pim-primary-button,.finance-button,.growth-main .button.primary):hover:not(:disabled) { background: var(--brand-hover); }
+:is(.pim-secondary-button,.finance-button-secondary) { background: white; border-color: var(--line); color: #2c3442; }
+:is(.pim-toolbar-controls,.pim-page-header__actions,.pim-actions,.growth-main .actions,.growth-main .toolbar-actions) { gap: 10px; }
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page,dialog) .flex:has(> :is(input,select,textarea,button)) { gap: 10px; }
+:is(.pim-type-chip,.finance-status,.growth-main .status) { border-radius: 9999px; font-weight: 500; }
+dialog:not(.nexus-drawer):not(.finance-mobile-drawer) { border: 0; border-radius: 16px; color: var(--ink); background: var(--surface); box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%); }
+dialog:not(.nexus-drawer):not(.finance-mobile-drawer)::backdrop { background: rgb(10 13 18 / 50%); }
+:is(.pim-core-dialog-heading,.growth-evidence-heading) { padding: 20px; border-color: var(--line); background: var(--surface); }
+:is(.pim-core-dialog-body,.growth-evidence-body) { padding: 20px; }
+:is(.pim-core-dialog-heading,.growth-evidence-heading) h2 { font-size: 18px; font-weight: 600; }
+:is(.pim-core-dialog,.growth-evidence-dialog) { max-height: 90dvh; }
+:is(.finance-status,.nexus-status,.growth-main .status) { max-width: 100%; }
+.pim-content .pim-search-field input { border: 0; background: transparent; padding: 10px 0; }
+.finance-control:focus { box-shadow: 0 0 0 2px var(--brand-soft); }
+.finance-table .finance-row-group td { background: #eceef2; color: var(--ink); }
+.finance-table .finance-row-total td { background: var(--canvas); }
+.finance-topbar-action { min-height: 42px; color: #2c3442; font-size: 14px; font-weight: 500; }
+.finance-brand { height: auto; padding: 24px; }
+.finance-brand-text { font-size: 18px; font-weight: 600; }
+.finance-sidebar { color: white; }
+.finance-shell { --sidebar-width: 16rem; }
+.finance-shell.is-collapsed { --sidebar-width: 4.5rem; }
+.growth-column .toolbar-title b { font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+.growth-column .toolbar-title span { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.growth-sidebar-content { flex: 1; }
+.growth-column .toolbar-filters { gap: 10px; }
+.growth-column .toolbar-filters select { height: auto; min-height: 42px; padding: 10px; border-color: var(--line); }
+.procurement-sidebar > div { border-color: #1c222d; }
+.procurement-page header button { flex-shrink: 0; }
+.procurement-page > div > :is(section,div.p-6) { padding: 32px; }
+.procurement-page .nexus-brand { height: auto; }
+.pim-topbar.pim-actions { flex-wrap: wrap; }
+.pim-content .pim-workspace { min-height: calc(100dvh - var(--header-height)); }
+.pim-content .pim-page-actions { min-height: 64px; }
+@media(max-width:1023px) {
+  :is(.pim-topbar,.wms-topbar,.finance-topbar,.growth-column .toolbar,.procurement-page > div > header) { padding-inline: 20px; }
+  :is(.pim-page-body,.pim-detail-main,.wms-main,.finance-main-content,.growth-column .app-layout) { padding: 24px 20px; }
+}
+@media(max-width:640px) {
+  :is(.pim-topbar,.wms-topbar,.finance-topbar,.growth-column .toolbar,.procurement-page > div > header) { gap: 10px; padding: 16px; min-height: 80px; }
+  .oms-shell-heading { min-width: 0; flex-basis: 160px; }
+  .oms-shell-heading strong { font-size: 18px; }
+  .oms-shell-heading span { font-size: 12px; }
+  :is(.pim-page-body,.pim-detail-main,.wms-main,.finance-main-content,.growth-column .app-layout) { padding: 20px 16px; }
+  .procurement-page > div > :is(section,div.p-6) { padding: 20px 16px; }
+  :is(.pim-core-dialog-heading,.growth-evidence-heading,.pim-core-dialog-body,.growth-evidence-body) { padding: 16px; }
+}
+
+.wms-header-search { flex: 0 1 260px; min-width: 0; }
+.wms-header-search form { padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.wms-header-search input { width: 100%; }
+@media(max-width:767px) { .wms-header-search { flex-basis: 100%; order: 3; } }
+
+:is(.pim-content,.wms-main,.growth-main,.finance-main-content,.procurement-page) th { white-space: nowrap; }
+.procurement-page label:has(> svg):has(> input) { min-height: 42px; padding: 10px; border: 1px solid var(--line); background: white; gap: 8px; }
+.procurement-page label.flex:has(> svg) > input:not([type=checkbox]):not([type=radio]):not([type=range]) { min-height: 20px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+.wms-topbar-actions button { min-height: 42px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: #2c3442; font-size: 14px; }
+
+:is(.pim-shell,.wms-shell,.growth-app).is-collapsed > :is(.pim-sidebar,.wms-sidebar,.sidebar) .nexus-brand,
+.procurement-sidebar:has(.nexus-brand > .sr-only) .nexus-brand { justify-content: center; padding-inline: 12px; }

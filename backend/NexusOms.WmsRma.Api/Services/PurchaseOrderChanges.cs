@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NexusOms.WmsRma.Api.Contracts;
@@ -38,6 +38,7 @@ public partial class WmsService
         {
             if (recorded is not null)
                 return recorded.Status is "Prepared" or "Committed" ? null : recorded.Reason ?? "CHANGE_ABORTED";
+            await RequirePlanWriterAsync(WorkKind.Receipt,"Connected");
             var rejection = await CheckPurchaseOrderChangeAsync(plan, change, ct);
             db.ProcurementPlanChanges.Add(new ProcurementPlanChange
             {
@@ -55,6 +56,7 @@ public partial class WmsService
         if (recorded?.Status != "Prepared") throw new InvalidOperationException("Thay đổi PO chưa được WMS giữ.");
         if (request.Phase == "commit")
         {
+            await RequirePlanWriterAsync(WorkKind.Receipt,"Connected");
             var open = await db.WorkOrders.Where(x => x.ProcurementPlanId == plan.Id &&
                 x.Status == WorkStatus.Scheduled).ToListAsync(ct);
             if (change.Kind == "amend")
@@ -62,8 +64,8 @@ public partial class WmsService
                 foreach (var item in open) ResizeOpenReceipt(item, 0);
                 foreach (var line in change.Lines)
                 {
-                    var item = await AddWorkOrderAsync(new(WorkKind.Receipt, change.VendorId!, change.PoId,
-                        "Procurement", location, line.Sku!, line.Quantity, null));
+                    var item = await ConnectedWorkAsync(new(WorkKind.Receipt, change.VendorId!, change.PoId,
+                        "Procurement", location, line.Sku!, line.Quantity, null),$"{change.PoId}:{change.NewVersion}:{line.LineId}");
                     item.ProcurementPlanId = plan.Id;
                     item.ProcurementLineId = line.LineId.ToString();
                     item.ProcurementSerialRequired = line.SerialRequired;
@@ -90,7 +92,8 @@ public partial class WmsService
         if (plan.PurchaseOrderVersion != change.ExpectedVersion) return "ISSUE_VERSION_CHANGED";
         if (await db.ProcurementPlanChanges.AnyAsync(x => x.PlanId == plan.Id && x.Status == "Prepared", ct))
             return "PLAN_CHANGE_IN_PROGRESS";
-        var items = await db.WorkOrders.Where(x => x.ProcurementPlanId == plan.Id).ToListAsync(ct);
+        var items = await db.WorkOrders.Include(x=>x.Inspection).Where(x => x.ProcurementPlanId == plan.Id).ToListAsync(ct);
+        if(items.Any(x=>x.Inspection is not null))return "COUNT_ALREADY_LOCKED";
         if (items.Any(x => x.Status == WorkStatus.QcPending || x.Status == WorkStatus.Scheduled && x.ScanVerified ||
             x.ProcurementQcDelivery is not (null or "Acknowledged"))) return "QC_IN_PROGRESS";
         if (change.Kind == "amend")

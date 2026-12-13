@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +37,9 @@ public partial class WmsService
             if (existing.PayloadHash != hash) throw new InvalidOperationException("PO đã có kế hoạch. Cần đối chiếu trước khi thay đổi.");
             return existing.Id;
         }
-        if (await db.WorkOrders.AnyAsync(item => item.Kind == WorkKind.Receipt && item.Reference == order.PoId, ct))
+        var incomingKeys=lines.Select(x=>$"{order.PoId}:{order.PoVersion}:{x.PoLineId}").ToArray();
+        var mappedWork=await db.SourceBindings.Where(x=>x.Dataset=="ReceiptPlans"&&x.Source=="Connected"&&incomingKeys.Contains(x.ExternalId)).Select(x=>x.WorkOrderId).ToListAsync(ct);
+        if (await db.WorkOrders.AnyAsync(item => item.Kind == WorkKind.Receipt && item.Reference == order.PoId&&!mappedWork.Contains(item.Id), ct))
             throw new InvalidOperationException("PO đã có phiếu nhập thủ công. Cần đối chiếu trước khi kết nối.");
 
         var plan = new ProcurementReceiptPlan
@@ -48,14 +50,16 @@ public partial class WmsService
         db.ProcurementReceiptPlans.Add(plan);
         foreach (var line in lines)
         {
-            var item = await AddWorkOrderAsync(new(WorkKind.Receipt, order.VendorId, order.PoId,
-                "Procurement", location, line.SkuId, line.Quantity, null));
+            var item = await ConnectedWorkAsync(new(WorkKind.Receipt, order.VendorId, order.PoId,
+                "Procurement", location, line.SkuId, line.Quantity, null),$"{order.PoId}:{order.PoVersion}:{line.PoLineId}");
             item.ProcurementPlanId = plan.Id;
             item.ProcurementLineId = line.PoLineId;
             item.ProcurementExpectedQuantity = line.Quantity;
             item.ProcurementSerialRequired = line.SerialRequired;
             // The operator performs a blind count. Expected quantity remains on the server.
-            item.Quantity = 0;
+            if(item.Inspection is null)item.Quantity = 0;
+            else if(item.Status is WorkStatus.ReadyToPutAway or WorkStatus.QcHold&&item.Inspection.RejectedQuantity is int rejected&&item.ProcurementQcDelivery is null)
+                await RecordProcurementQcAsync(item,new(WorkStatus.ReadyToPutAway,CountedQuantity:item.Inspection.SecondCount??item.Inspection.FirstCount,RejectedQuantity:rejected,AcceptedSerials:SerialKeys(item.Serial)));
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

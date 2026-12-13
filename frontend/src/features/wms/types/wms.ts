@@ -1,4 +1,4 @@
-export type StatusTone = "neutral" | "warning" | "success" | "danger" | "purple";
+﻿export type StatusTone = "neutral" | "warning" | "success" | "danger" | "purple";
 export type WorkStatus = "Scheduled" | "QC pending" | "Ready to put away" | "Put away" | "Reserved" | "Picking" | "Packed" | "Handed over" | "Awaiting receipt" | "Physically received" | "QC accepted" | "QC hold" | "Restocked" | "Disposed" | "Cancelled";
 
 export interface WorkItem {
@@ -10,11 +10,18 @@ export interface WorkItem {
   status: WorkStatus;
   owner: string;
   updatedAt: string;
-  quantity: number;
+  completed?:boolean;
+  createdBy?:string;
+  receivedBy?:string;
+  qcBy?:string;
+  quantity: number | null;
   location: string;
   note: string;
   sku?: string;
   serial?: string;
+  serialRequired?:boolean;
+  serialScanCount?:number;
+  serialIssue?:string;
   evidence?: string[];
   returnReason?: string;
   disposition?: "Restock" | "Repair" | "RTV" | "Dispose";

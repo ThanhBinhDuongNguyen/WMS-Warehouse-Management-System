@@ -20,6 +20,7 @@ public sealed class PurchaseOrdersController(WmsService service, IConfiguration 
         if (envelope.LegalEntityId != config["ProcurementIntegration:LegalEntityId"] ||
             envelope.Data.WarehouseId != config["ProcurementIntegration:WarehouseId"]) return StatusCode(403);
 
+        HttpContext.Items["wms.integration.warehouse"]=config["ProcurementIntegration:WarehouseId"]!;
         var location = config["ProcurementIntegration:ReceivingLocation"];
         if (string.IsNullOrWhiteSpace(location)) return StatusCode(503);
         try
@@ -41,6 +42,7 @@ public sealed class PurchaseOrdersController(WmsService service, IConfiguration 
         if (!HasCredential()) return Unauthorized();
         if (request.Change.LegalEntityId != config["ProcurementIntegration:LegalEntityId"] ||
             request.Change.WarehouseId != config["ProcurementIntegration:WarehouseId"]) return StatusCode(403);
+        HttpContext.Items["wms.integration.warehouse"]=config["ProcurementIntegration:WarehouseId"]!;
         var location = config["ProcurementIntegration:ReceivingLocation"];
         if (string.IsNullOrWhiteSpace(location)) return StatusCode(503);
         try

@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -21,12 +21,19 @@ internal static class WmsRoles
     public const string Write = Operator + "," + Supervisor;
 }
 
-internal sealed record WmsUser(string Username, string PasswordHash, string Role)
+internal sealed record WmsUser(string Username, string PasswordHash, string Role, string DisplayName = "", string WarehouseId = "WH-DEMO", string Note = "", int AdjustmentLimit = 0)
 {
-    public string Stamp => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Role + "\n" + PasswordHash)));
+    public string Stamp => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Role + "\n" + WarehouseId + "\n" + PasswordHash + "\n" + AdjustmentLimit.ToString(System.Globalization.CultureInfo.InvariantCulture))));
 
     public ClaimsPrincipal Principal() => new(new ClaimsIdentity(
-        [new(ClaimTypes.Name, Username), new(ClaimTypes.Role, Role), new("wms-account-stamp", Stamp)],
+        [
+            new(ClaimTypes.Name, Username),
+            new(ClaimTypes.Role, Role),
+            new("warehouse", WarehouseId),
+            new("wms-adjustment-limit", AdjustmentLimit.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new("nexus_display_name", string.IsNullOrEmpty(DisplayName) ? Username : DisplayName),
+            new("wms-account-stamp", Stamp)
+        ],
         CookieAuthenticationDefaults.AuthenticationScheme));
 }
 
@@ -43,17 +50,31 @@ internal sealed class WmsUsers
             var username = item["Username"]?.Trim();
             var hash = item["PasswordHash"];
             var role = item["Role"];
+            var warehouse = item["WarehouseId"]?.Trim();
+            var rawLimit=item["AdjustmentLimit"];
+            if(rawLimit is not null&&(!int.TryParse(rawLimit,out var configuredLimit)||configuredLimit<0))throw new InvalidOperationException("AdjustmentLimit phải là số lượng nguyên không âm.");
+            var adjustmentLimit=rawLimit is null?0:int.Parse(rawLimit);
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(hash) ||
                 role is not (WmsRoles.Viewer or WmsRoles.Operator or WmsRoles.Supervisor) ||
-                !users.TryAdd(username, new WmsUser(username, hash, role)))
+                !users.TryAdd(username, new WmsUser(username, hash, role, username, string.IsNullOrWhiteSpace(warehouse) ? "WH-DEMO" : warehouse, AdjustmentLimit: adjustmentLimit)))
                 throw new InvalidOperationException("Invalid or duplicate WMS operator account.");
         }
 
         if (users.Count == 0 && environment.IsDevelopment())
         {
-            foreach (var role in new[] { WmsRoles.Viewer, WmsRoles.Operator, WmsRoles.Supervisor })
+            (string Username, string Role, string DisplayName, string WarehouseId, string Note)[] defaults =
+            [
+                ("admin", WmsRoles.Supervisor, "Quản trị kho", "WH-DEMO", "Quản lý tài khoản, cấp quyền và vận hành kho"),
+                ("supervisor", WmsRoles.Supervisor, "Giám sát kho HCM", "WH-DEMO", "Duyệt điều chỉnh tồn, chuyển kho, chính sách & bổ sung"),
+                ("supervisor2", WmsRoles.Supervisor, "Giám sát kho HCM 2", "WH-DEMO", "Duyệt độc lập việc sửa kết luận QC; cùng vai trò, ID riêng"),
+                ("operator", WmsRoles.Operator, "Vận hành kho 1", "WH-DEMO", "Tạo/nhập/soạn/QC phiếu kho (ID riêng)"),
+                ("operator2", WmsRoles.Operator, "Vận hành kho 2", "WH-DEMO", "Cùng vai trò Operator; dùng kiểm thử maker/checker QC & RMA"),
+                ("hanoi", WmsRoles.Operator, "Thủ kho Hà Nội", "WH-B", "Chỉ thao tác và xem dữ liệu tại kho WH-B"),
+                ("viewer", WmsRoles.Viewer, "Chỉ xem kho", "WH-DEMO", "Chỉ xem tồn kho và nhật ký, không ghi"),
+            ];
+            foreach (var d in defaults)
             {
-                var user = new WmsUser(role.ToLowerInvariant(), "", role);
+                var user = new WmsUser(d.Username, "", d.Role, d.DisplayName, d.WarehouseId, d.Note, d.Role==WmsRoles.Supervisor?1000:0);
                 users.Add(user.Username, user with { PasswordHash = hasher.HashPassword(user, "WmsDemo!2026") });
             }
         }
@@ -61,6 +82,8 @@ internal sealed class WmsUsers
         var placeholder = new WmsUser("", "", WmsRoles.Viewer);
         dummy = placeholder with { PasswordHash = hasher.HashPassword(placeholder, Convert.ToHexString(RandomNumberGenerator.GetBytes(32))) };
     }
+
+    public IEnumerable<WmsUser> All => users.Values;
 
     public WmsUser? Authenticate(string username, string password)
     {

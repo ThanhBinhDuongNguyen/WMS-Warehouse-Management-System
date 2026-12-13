@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   },
   devIndicators: false,
   async rewrites() {
-    const backend = process.env.WMS_API_ORIGIN ?? "http://localhost:5118";
+    const backend = process.env.WMS_API_ORIGIN ?? "http://localhost:5114";
     return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
   },
 };

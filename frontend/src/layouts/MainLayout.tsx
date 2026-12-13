@@ -1,4 +1,5 @@
-"use client";
+﻿"use client";
+import { m } from "motion/react";
 import { trapDialogFocus } from "@/lib/dialog-focus";
 import { useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,13 +7,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Boxes, ChevronLeft, ChevronRight, FileInput, Menu, PackageCheck, Search, Settings, Truck, Wrench, X } from "lucide-react";
 import { wmsService } from "@/features/wms/api/wms.service";
-import { WmsAccountMenu } from "@/features/wms/components/WmsSession";
+import { useWmsSession, WmsAccountMenu } from "@/features/wms/components/WmsSession";
 const navigation = [
   { href: "/", label: "Tổng quan", icon: Boxes },
   { href: "/receipts", label: "Phiếu nhập kho", icon: FileInput },
   { href: "/deliveries", label: "Lệnh giao hàng", icon: Truck },
   { href: "/rma", label: "Sửa chữa & RMA", icon: Wrench },
   { href: "/inventory", label: "Sản phẩm & tồn kho", icon: PackageCheck },
+  { href: "/imports", label: "Nhập dữ liệu", icon: FileInput },
+  { href: "/exceptions", label: "Ngoại lệ", icon: Wrench },
+  { href: "/sources", label: "Chuyển nguồn", icon: Settings },
   { href: "/reports", label: "Báo cáo", icon: BarChart3 },
   { href: "/settings", label: "Cấu hình", icon: Settings },
 ];
@@ -53,27 +57,30 @@ function WarehouseSearch() {
 
 export function MainLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const session=useWmsSession(pathname!=="/login");
   const [collapsed, setCollapsed] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
+  if (pathname === "/login") return <>{children}</>;
   const nav = (mobile = false) => <nav className="wms-navigation" aria-label={mobile ? "Điều hướng di động" : "Điều hướng chính"}>
-    {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-label={label} title={collapsed && !mobile ? label : undefined}
+    {navigation.filter(x=>x.href!=="/sources"||session.data?.role==="Supervisor").map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-label={label} title={collapsed && !mobile ? label : undefined}
       aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
       onClick={() => drawer.current?.close()}><Icon size={20} strokeWidth={1.75} /><span className={collapsed && !mobile ? "sr-only" : ""}>{label}</span></Link>)}
   </nav>;
   return <div className={`wms-shell ${collapsed ? "is-collapsed" : ""}`}>
     <a href="#main-content" className="nexus-skip">Đến nội dung chính</a>
     <aside className="wms-sidebar">
-      <div className="nexus-brand"><span className="nexus-brand-mark">N</span><span className={collapsed ? "sr-only" : "nexus-brand-copy"}>NexusOMS<small>Kho & hàng hoàn</small></span></div>
+      <div className="nexus-brand"><span className="nexus-brand-mark"><Boxes size={22} /></span><span className={collapsed ? "sr-only" : "nexus-brand-copy"}>NexusOMS<small>Kho & hàng hoàn</small></span></div>
       {nav()}
       <div className="nexus-sidebar-footer"><button onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Mở sidebar" : "Thu gọn sidebar"} aria-expanded={!collapsed}>{collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}<span className={collapsed ? "sr-only" : ""}>Thu gọn menu</span></button></div>
     </aside>
     <div className="wms-column">
       <header className="wms-topbar">
         <button className="nexus-icon-button wms-mobile-toggle" aria-label="Mở menu điều hướng" onClick={() => drawer.current?.showModal()}><Menu size={20} /></button>
-        <WarehouseSearch />
-        <div className="wms-topbar-actions"><span className="hidden rounded border border-line px-2 py-1 text-sm text-brand-700 md:inline">Kho HCM-01</span><WmsAccountMenu /></div>
+        <div className="oms-shell-heading"><strong>Kho & hàng hoàn</strong><span>Nhập kho, giao hàng và xử lý RMA</span></div>
+        <div className="wms-header-search"><WarehouseSearch /></div>
+        <div className="wms-topbar-actions"><span className="hidden rounded border border-line px-2 py-1 text-sm text-brand-700 md:inline">{session.data?.warehouseId==="WH-DEMO"?"Kho HCM-01":session.data?.warehouseId==="WH-B"?"Kho Hà Nội":session.data?.warehouseId??"Kho hiện tại"}</span><WmsAccountMenu /></div>
       </header>
-      <main id="main-content" tabIndex={-1} className="wms-main">{children}</main>
+      <m.main key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} id="main-content" tabIndex={-1} className="wms-main">{children}</m.main>
     </div>
     <dialog onKeyDown={trapDialogFocus} ref={drawer} className="nexus-drawer" aria-label="Menu điều hướng" onClick={event => { if (event.target === drawer.current) drawer.current.close(); }}>
       <div className="nexus-drawer-heading"><span className="nexus-brand-copy">NexusOMS<small>Kho & hàng hoàn</small></span><button aria-label="Đóng menu điều hướng" onClick={() => drawer.current?.close()}><X size={20} /></button></div>

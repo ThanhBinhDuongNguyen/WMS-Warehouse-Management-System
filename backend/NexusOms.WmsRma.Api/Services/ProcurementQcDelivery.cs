@@ -35,6 +35,7 @@ public sealed class ProcurementQcDelivery(IServiceScopeFactory scopes, IHttpClie
 
     private async Task DeliverAsync(WmsDbContext db, Uri endpoint, string token, CancellationToken ct)
     {
+        db.IntegrationWarehouse=config["ProcurementIntegration:WarehouseId"]??throw new InvalidOperationException("Configure procurement warehouse.");
         var now = DateTimeOffset.UtcNow;
         var ready = db.ProcurementQcOutbox.Where(item => (item.Status == "Pending" || item.Status == "Retry") &&
             item.NextAttemptTicks <= now.UtcTicks && item.LeaseUntilTicks <= now.UtcTicks);

@@ -1,3 +1,4 @@
+﻿using Prototype.Access;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 using NexusOms.WmsRma.Api.Data;
@@ -15,16 +16,18 @@ builder.Services.AddHttpClient("procurement-h02", client => client.Timeout = Tim
 builder.Services.AddHostedService<ProcurementQcDelivery>();
 builder.Services.AddHttpContextAccessor();
 builder.AddWmsSecurity();
-builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddScoped<AccountWorkAccessFilter>();
+builder.Services.AddControllers(options=>options.Filters.AddService<AccountWorkAccessFilter>()).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy.WithOrigins("http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy.WithOrigins("http://localhost:3214", "http://localhost:3000").AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.AddServerHeader = false;
     options.Limits.MaxRequestBodySize = 10_000_000;
 });
+builder.AddModuleAccess();
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
@@ -51,7 +54,7 @@ app.UseCors("frontend");
 app.UseWhen(context => context.Request.Path != "/health", branch => branch.UseHttpsRedirection());
 
 app.UseRateLimiter();
-app.UseAuthentication();
+app.UseAuthentication(); app.UsePrototypeAccess();
 app.UseAuthorization();
 
 app.MapGet("/health", async (WmsDbContext db, CancellationToken ct) =>
@@ -82,5 +85,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DemoData:Enabled"))
-    using (var demoScope = app.Services.CreateScope()) await UiDemoSeed.InitializeAsync(demoScope.ServiceProvider.GetRequiredService<WmsDbContext>());
+    using (var demoScope = app.Services.CreateScope()) {var demoDb=demoScope.ServiceProvider.GetRequiredService<WmsDbContext>();await UiDemoSeed.InitializeAsync(demoDb);await RmaFinanceDemoSeed.InitializeAsync(demoDb,builder.Configuration);}
 app.Run();
+
+public partial class Program { }

@@ -48,6 +48,7 @@ public sealed class OmsReleasesController(WmsService service, IConfiguration con
         var actual = SHA256.HashData(Encoding.UTF8.GetBytes(header[7..]));
         var expected = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         if (!CryptographicOperations.FixedTimeEquals(actual, expected)) return false;
+        HttpContext.Items["wms.integration.warehouse"]=configuration["OmsIntegration:WarehouseId"]!;
         HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "oms-integration")], "OmsIntegration"));
         return true;
     }

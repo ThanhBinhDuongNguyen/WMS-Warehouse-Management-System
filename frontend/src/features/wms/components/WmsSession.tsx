@@ -1,19 +1,34 @@
-"use client";
+﻿"use client";
+import {accessCanWrite} from "@/access/AccessShell";
 
 import { isAxiosError } from "axios";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import type { FormEvent, ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { http } from "@/services/http";
 
-type Session = { username: string; role: "Viewer" | "Operator" | "Supervisor" };
-const roles = { Viewer: "Chỉ xem", Operator: "Vận hành", Supervisor: "Giám sát" };
+export type WmsSessionData = {
+  username: string;
+  displayName?: string;
+  role: "Viewer" | "Operator" | "Supervisor";
+  warehouseId?: string;
+  adjustmentLimit?: number;
+};
 
-function useSession() {
+const roles: Record<WmsSessionData["role"], string> = {
+  Viewer: "Chỉ xem",
+  Operator: "Vận hành",
+  Supervisor: "Giám sát",
+};
+
+export function useWmsSession(enabled = true) {
   return useQuery({
     queryKey: ["wms-session"],
+    enabled,
     queryFn: async () => {
       try {
-        return (await http.get<Session>("/wms/auth/me")).data;
+        const data=(await http.get<WmsSessionData>("/wms/auth/me")).data;return accessCanWrite()?data:{...data,role:"Viewer" as const};
       } catch (error) {
         if (isAxiosError(error) && error.response?.status === 401) return null;
         throw error;
@@ -24,48 +39,78 @@ function useSession() {
 }
 
 export function WmsSessionGate({ children }: { children: ReactNode }) {
-  const session = useSession();
-  const login = useMutation({
-    mutationFn: (credentials: { username: string; password: string }) => http.post("/wms/auth/login", credentials),
-    onSuccess: () => window.location.reload(),
-  });
+  const pathname = usePathname();
+  const router = useRouter();
+  const isLoginPage = pathname === "/login";
+  const session = useWmsSession(!isLoginPage);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    login.mutate({ username: String(values.get("username")), password: String(values.get("password")) });
+  useEffect(() => {
+    if (isLoginPage || session.isPending || session.isError) return;
+    if (session.data === null) {
+      const ret = window.location.pathname + window.location.search;
+      router.replace("/login" + (ret && ret !== "/" ? `?returnUrl=${encodeURIComponent(ret)}` : ""));
+    }
+  }, [isLoginPage, router, session.data, session.isError, session.isPending]);
+
+  if (isLoginPage) return <>{children}</>;
+  if (session.isPending) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-[var(--canvas)] p-6">
+        <p role="status" className="text-sm text-slate-600">Đang kiểm tra phiên kho…</p>
+      </main>
+    );
   }
+  if (session.isError) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-[var(--canvas)] p-6">
+        <section className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-900">NexusOMS · Kho & RMA</h1>
+          <p role="alert" className="text-sm text-rose-700">Không kết nối được API kho tại cổng 5114.</p>
+          <div className="flex gap-3">
+            <button type="button" className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-hover)]" onClick={() => void session.refetch()}>Thử lại</button>
+            <button type="button" className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" onClick={() => router.replace("/login")}>Trang đăng nhập</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+  if (!session.data) return null;
 
-  if (session.isPending) return <p className="p-8" role="status">Đang kiểm tra phiên kho…</p>;
-  if (session.isError) return <div className="space-y-3 p-8"><p role="alert">Không kết nối được API kho.</p><button type="button" className="underline" onClick={() => void session.refetch()}>Thử lại</button></div>;
-  if (session.data) return children;
-
-  return <main className="grid min-h-dvh place-items-center bg-slate-50 p-5">
-    <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border border-line bg-surface p-6 shadow-sm">
-      <h1 className="text-xl font-semibold">Đăng nhập kho</h1>
-      <label className="block text-sm">Tên đăng nhập<input name="username" autoComplete="username" maxLength={100} required className="mt-1 block w-full rounded border border-line p-2" /></label>
-      <label className="block text-sm">Mật khẩu<input name="password" type="password" autoComplete="current-password" maxLength={300} required className="mt-1 block w-full rounded border border-line p-2" /></label>
-      {login.isError && <p role="alert" className="text-sm text-rose-800">{
-        isAxiosError(login.error) && login.error.response?.status === 429
-          ? "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau."
-          : "Đăng nhập thất bại. Kiểm tra thông tin hoặc kết nối lại."
-      }</p>}
-      <button type="submit" disabled={login.isPending} className="rounded bg-brand-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Đăng nhập</button>
-    </form>
-  </main>;
+  return <>{children}</>;
 }
 
 export function WmsAccountMenu() {
-  const session = useSession();
+  const router = useRouter();
+  const client = useQueryClient();
+  const session = useWmsSession(true);
   const logout = useMutation({
     mutationFn: () => http.post("/wms/auth/logout"),
-    onSuccess: () => window.location.reload(),
+    onSuccess: () => {
+      client.clear();
+      router.replace("/login?loggedOut=1");
+    },
   });
 
   if (!session.data) return null;
-  return <div className="flex items-center gap-2">
-    <span className="hidden text-sm sm:inline">{session.data.username} · {roles[session.data.role]}</span>
-    <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="rounded border border-line px-2 py-1 text-sm">Đăng xuất</button>
-    {logout.isError && <p role="alert" className="text-sm text-rose-800">Chưa đăng xuất được.</p>}
-  </div>;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="hidden sm:flex flex-col items-end leading-tight">
+        <span className="text-xs font-semibold text-slate-800">
+          {session.data.displayName || session.data.username}
+        </span>
+        <span className="text-[11px] text-slate-500">
+          {roles[session.data.role]} · {session.data.warehouseId ?? "WH-DEMO"} · {session.data.username}
+        </span>
+      </div>
+      <button
+        type="button"
+        disabled={logout.isPending}
+        onClick={() => logout.mutate()}
+        className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+      >
+        <LogOut size={15} />
+        <span className="hidden md:inline">Đăng xuất</span>
+      </button>
+    </div>
+  );
 }

@@ -7,6 +7,7 @@ public static class UiDemoSeed
 {
     public static async Task InitializeAsync(WmsDbContext db)
     {
+        await SerialDemoSeed.InitializeAsync(db);
         const string marker = "ui-demo-v1";
         if (await db.AuditEvents.AnyAsync(x => x.Actor == marker)) return;
         var now = DateTimeOffset.UtcNow;

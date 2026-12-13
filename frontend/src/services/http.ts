@@ -9,3 +9,15 @@ http.interceptors.request.use(async config => {
   config.headers.set("X-CSRF-TOKEN", data.requestToken);
   return config;
 });
+
+http.interceptors.response.use(
+  response => response,
+  error => {
+    const url = String(error.config?.url ?? "");
+    if (error.response?.status === 401 && typeof window !== "undefined" && !url.includes("/wms/auth/") && window.location.pathname !== "/login") {
+      const ret = window.location.pathname + window.location.search;
+      window.location.assign(`/login?expired=1&returnUrl=${encodeURIComponent(ret)}`);
+    }
+    return Promise.reject(error);
+  }
+);

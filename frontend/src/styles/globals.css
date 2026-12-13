@@ -2,4 +2,14 @@
 @import "./nexus-tokens.css";
 @import "./wms.css";
 
-/* NexusOMS UI 1.0 */
+/* OMS UI 2.0 */
+
+@import "./oms-ui.css";
+
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Wide operational tables scroll within their card, including RMA status/actions. */
+.wms-main .overflow-hidden:has(> table) { overflow-x: auto; overscroll-behavior-inline: contain; }
+.wms-main :is(.overflow-x-auto,.overflow-auto) { max-width: 100%; }

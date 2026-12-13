@@ -1,5 +1,7 @@
 "use client";
 
+import { useAnimate } from "motion/react-mini";
+import { useReducedMotion } from "motion/react";
 import { isAxiosError } from "axios";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useDispatch } from "react-redux";
@@ -33,15 +35,28 @@ function message(error: unknown) {
     : "Có lỗi khi xử lý đề xuất.";
 }
 
-export function ReplenishmentPlanner({ row, safetyBuffer, close }: { row: StockRow; safetyBuffer: number; close: () => void }) {
+export function ReplenishmentPlanner({ row, safetyBuffer, close: onClose }: { row: StockRow; safetyBuffer: number; close: () => void }) {
   const dispatch = useDispatch();
   const title = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [dialog, animate] = useAnimate<HTMLDialogElement>();
+  const reduced = useReducedMotion();
+  const closing = useRef(false);
   const [plan, setPlan] = useState<Plan>();
   const [busy, setBusy] = useState<"preview" | "save">();
   const [error, setError] = useState("");
   const defaults: Record<string, number> = { safetyStock: safetyBuffer, confirmedIncoming: 0, coverageDays: 7, minimumOrder: 1, packSize: 1 };
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    const modal = dialog.current!;
+    modal.showModal();
+    animate(modal, { opacity: [0, 1] }, { duration: reduced ? 0 : 0.2 });
+    return () => modal.close();
+  }, [animate, dialog, reduced]);
+  async function close() {
+    if (closing.current) return;
+    closing.current = true;
+    await animate(dialog.current!, { opacity: 0 }, { duration: reduced ? 0 : 0.12 });
+    onClose();
+  }
 
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

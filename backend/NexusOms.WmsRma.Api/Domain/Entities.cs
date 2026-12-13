@@ -1,7 +1,9 @@
-namespace NexusOms.WmsRma.Api.Domain;
+﻿namespace NexusOms.WmsRma.Api.Domain;
 
-public class WorkOrder
+public class WorkOrder : IWarehouseRecord
 {
+    public ReceiptInspection? Inspection { get; set; }
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Code { get; set; }
     public WorkKind Kind { get; set; }
@@ -13,9 +15,26 @@ public class WorkOrder
     public required string Sku { get; set; }
     public int Quantity { get; set; }
     public string? Serial { get; set; }
+    public bool SerialRequired { get; set; }
+    public string? SerialIssue { get; set; }
+    public string ScannedSerialsJson { get; set; } = "[]";
     public string? Note { get; set; }
     public string? ReturnReason { get; set; }
     public RmaDisposition? Disposition { get; set; }
+    public string CreatedBy { get; set; } = "";
+    public string QcBy { get; set; } = "";
+    public string? ReceivedBy { get; set; }
+    public WorkStatus? LastQcStatus { get; set; }
+    public DateTimeOffset? LastQcAt { get; set; }
+    public string? RmaLegalEntityId { get; set; }
+    public string? RmaShopId { get; set; }
+    public string? RmaChannel { get; set; }
+    public string? RmaOrderLineId { get; set; }
+    public string? RmaCurrency { get; set; }
+    public string? ExternalRmaId { get; set; }
+    public Guid? RmaIdentityEvidenceId { get; set; }
+    public string? RmaFinancialRequestKey { get; set; }
+    public Guid? RmaClosureId { get; set; }
     public bool ScanVerified { get; set; }
     public bool StockPosted { get; set; }
     public WorkStockHold StockHold { get; set; }
@@ -64,8 +83,9 @@ public class ProcurementQcOutbox
     public string? LastError { get; set; }
 }
 
-public class OmsRelease
+public class OmsRelease : IWarehouseRecord
 {
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public required string Id { get; set; }
     public required string PayloadHash { get; set; }
     public ICollection<OmsReleaseLine> Lines { get; set; } = [];
@@ -79,8 +99,9 @@ public class OmsReleaseLine
     public WorkOrder WorkOrder { get; set; } = null!;
 }
 
-public class InventoryBalance
+public class InventoryBalance : IWarehouseRecord
 {
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Sku { get; set; }
     public required string Product { get; set; }
@@ -91,8 +112,9 @@ public class InventoryBalance
     public int ReorderLevel { get; set; }
 }
 
-public class StockMovement
+public class StockMovement : IWarehouseRecord
 {
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Sku { get; set; }
     public required string Location { get; set; }
@@ -103,8 +125,10 @@ public class StockMovement
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public class AuditEvent
+public class AuditEvent : IWarehouseRecord
 {
+    public Guid? WorkOrderId { get; set; }
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Action { get; set; }
     public required string Actor { get; set; }
@@ -112,14 +136,17 @@ public class AuditEvent
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public class WarehousePolicy
+public class WarehousePolicy : IWarehouseRecord
 {
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public int Id { get; set; } = 1;
     public int SafetyBuffer { get; set; } = 2;
+    public int ReceiptCountTolerance { get; set; }
 }
 
-public class ReplenishmentRequest
+public class ReplenishmentRequest : IWarehouseRecord
 {
+    public string WarehouseId { get; set; } = "WH-DEMO";
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Sku { get; set; }
     public required string Location { get; set; }
@@ -127,5 +154,20 @@ public class ReplenishmentRequest
     public ReplenishmentStatus Status { get; set; } = ReplenishmentStatus.Draft;
     public required string RequestedBy { get; set; }
     public Guid? ReceiptWorkOrderId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public interface IWarehouseRecord { string WarehouseId { get; set; } }
+
+public class WorkOrderEvidence : IWarehouseRecord
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string WarehouseId { get; set; } = "WH-DEMO";
+    public Guid WorkOrderId { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public required byte[] Content { get; set; }
+    public required string Sha256 { get; set; }
+    public required string UploadedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

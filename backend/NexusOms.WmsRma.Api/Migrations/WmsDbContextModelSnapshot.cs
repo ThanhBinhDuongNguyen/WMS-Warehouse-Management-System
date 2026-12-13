@@ -38,7 +38,16 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
 
                     b.ToTable("AuditEvents");
                 });
@@ -73,12 +82,109 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Sku", "Location")
+                    b.HasIndex("WarehouseId", "Sku", "Location")
                         .IsUnique();
 
                     b.ToTable("InventoryBalances");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.InventoryChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("CorrectionOfMovementId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("EvidenceContent")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("EvidenceContentType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceFileName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceSha256")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExpectedOnHand")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProposedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId", "CorrectionOfMovementId")
+                        .IsUnique()
+                        .HasFilter("\"CorrectionOfMovementId\" IS NOT NULL AND \"Status\" <> 'Rejected'");
+
+                    b.HasIndex("WarehouseId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("InventoryChanges");
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsRelease", b =>
@@ -87,6 +193,10 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -224,6 +334,365 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.ToTable("ProcurementReceiptPlans");
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.QcCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpectedUpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PreviousQcBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PreviousStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProposedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("WarehouseId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "WorkOrderId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'PendingApproval'");
+
+                    b.ToTable("QcCorrections");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReceiptInspection", b =>
+                {
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExpectedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("FirstAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FirstBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FirstCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("FirstEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FirstHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FirstReason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FirstRequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FirstSealIntact")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("HoldEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HoldResolution")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HoldResolvedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PhysicalReceived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("RejectedDisposedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RejectedDisposedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RejectedDisposition")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RejectedEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RejectedQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RejectedReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("SecondAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecondBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SecondCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("SecondEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecondHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecondReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SecondRequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("SecondSealIntact")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Tolerance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkOrderId");
+
+                    b.ToTable("ReceiptInspections");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RefundOutcome", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Authority")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BoundWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CurrentEventId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalRefundId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalRmaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LegalEntityId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OrderId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OrderLineId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RefundId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ShopId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoundWorkOrderId");
+
+                    b.HasIndex("WarehouseId", "LegalEntityId", "Channel", "ShopId", "Authority", "ExternalRefundId")
+                        .IsUnique();
+
+                    b.ToTable("RefundOutcomes");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RefundOutcomeEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CarrierSource")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("EvidenceContent")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("EvidenceHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OutcomeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RawJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutcomeId");
+
+                    b.HasIndex("WarehouseId", "CarrierSource", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "CarrierSource", "MessageId")
+                        .IsUnique();
+
+                    b.ToTable("RefundEvents");
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReplenishmentRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -254,9 +723,413 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("ReplenishmentRequests");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RmaClosure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExceptionAuthority")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ExceptionEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExceptionReference")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("OutcomeAmountMinor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("OutcomeEventId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OutcomeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PreviousClosureId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("WarehouseId", "RequestId")
+                        .IsUnique()
+                        .HasFilter("\"RequestId\" IS NOT NULL");
+
+                    b.ToTable("RmaClosures");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RmaHandoff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CorrectionOfId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ManifestJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Processor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProofIdsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RootRequestKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SnapshotHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("WarehouseId", "RequestKey")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "WorkOrderId", "SnapshotHash")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "WorkOrderId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("RmaHandoffs");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SerialStock", b =>
+                {
+                    b.Property<string>("SerialKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ActiveWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastDeliveryReference")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LastDeliveryWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReceiptWorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SerialKey");
+
+                    b.ToTable("SerialStocks");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SerialTrace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SerialKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId", "SerialKey");
+
+                    b.ToTable("SerialTraces");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SourceAuthority", b =>
+                {
+                    b.Property<string>("WarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Dataset")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Checkpoint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Frozen")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MappingVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("WarehouseId", "Dataset");
+
+                    b.ToTable("SourceAuthorities");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SourceBinding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SourceChangeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("WarehouseId", "Dataset", "Source", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("SourceBindings");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SourceChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AuthorityVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Checkpoint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("EvidenceContent")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("EvidenceHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MappingJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProposedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TargetMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId", "Dataset")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Frozen','Reconciled','Approved')");
+
+                    b.HasIndex("WarehouseId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("SourceChanges");
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.StockMovement", b =>
@@ -289,6 +1162,10 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("StockMovements");
@@ -296,23 +1173,244 @@ namespace NexusOms.WmsRma.Api.Migrations
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WarehousePolicy", b =>
                 {
+                    b.Property<string>("WarehouseId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ReceiptCountTolerance")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SafetyBuffer")
                         .HasColumnType("INTEGER");
 
-                    b.HasKey("Id");
+                    b.HasKey("WarehouseId", "Id");
 
                     b.ToTable("WarehousePolicies");
 
                     b.HasData(
                         new
                         {
+                            WarehouseId = "WH-DEMO",
                             Id = 1,
+                            ReceiptCountTolerance = 0,
+                            SafetyBuffer = 2
+                        },
+                        new
+                        {
+                            WarehouseId = "WH-B",
+                            Id = 1,
+                            ReceiptCountTolerance = 0,
                             SafetyBuffer = 2
                         });
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Owner")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("WarehouseId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("Cases");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsCaseActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("EvidenceContent")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("EvidenceHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseId");
+
+                    b.HasIndex("WarehouseId", "CaseId", "RequestId")
+                        .IsUnique()
+                        .HasFilter("\"RequestId\" IS NOT NULL");
+
+                    b.ToTable("CaseActivities");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsCatalogItem", b =>
+                {
+                    b.Property<string>("WarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sku")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Product")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("SerialRequired")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Uom")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("WarehouseId", "Sku");
+
+                    b.ToTable("CatalogItems");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CommittedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Dataset")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MappingVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("RawContent")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("RowsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId", "Dataset", "Checksum", "MappingVersion")
+                        .IsUnique();
+
+                    b.ToTable("ImportBatches");
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrder", b =>
@@ -328,10 +1426,23 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("Disposition")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ExternalRmaId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("LastQcAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LastQcStatus")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Location")
@@ -367,8 +1478,15 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<bool>("ProcurementSerialRequired")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("QcBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -380,11 +1498,47 @@ namespace NexusOms.WmsRma.Api.Migrations
                     b.Property<string>("ReturnReason")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RmaChannel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RmaClosureId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RmaCurrency")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RmaFinancialRequestKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RmaIdentityEvidenceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RmaLegalEntityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RmaOrderLineId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RmaShopId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ScanVerified")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ScannedSerialsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]");
+
                     b.Property<string>("Serial")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("SerialIssue")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("SerialRequired")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Sku")
                         .IsRequired()
@@ -400,19 +1554,80 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
 
                     b.HasIndex("ProcurementParentWorkOrderId")
                         .IsUnique();
 
                     b.HasIndex("ProcurementPlanId", "ProcurementLineId");
 
+                    b.HasIndex("WarehouseId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "RmaFinancialRequestKey")
+                        .IsUnique()
+                        .HasFilter("\"RmaFinancialRequestKey\" IS NOT NULL");
+
                     b.ToTable("WorkOrders");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrderEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WarehouseId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId", "Sha256")
+                        .IsUnique();
+
+                    b.ToTable("WorkOrderEvidence");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.AuditEvent", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsReleaseLine", b =>
@@ -450,6 +1665,87 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.QcCorrection", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.ReceiptInspection", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", "WorkOrder")
+                        .WithOne("Inspection")
+                        .HasForeignKey("NexusOms.WmsRma.Api.Domain.ReceiptInspection", "WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RefundOutcome", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BoundWorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RefundOutcomeEvent", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.RefundOutcome", null)
+                        .WithMany()
+                        .HasForeignKey("OutcomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RmaClosure", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.RmaHandoff", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.SourceBinding", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsCase", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WmsCaseActivity", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WmsCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrder", b =>
                 {
                     b.HasOne("NexusOms.WmsRma.Api.Domain.ProcurementReceiptPlan", null)
@@ -457,9 +1753,23 @@ namespace NexusOms.WmsRma.Api.Migrations
                         .HasForeignKey("ProcurementPlanId");
                 });
 
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrderEvidence", b =>
+                {
+                    b.HasOne("NexusOms.WmsRma.Api.Domain.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.OmsRelease", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NexusOms.WmsRma.Api.Domain.WorkOrder", b =>
+                {
+                    b.Navigation("Inspection");
                 });
 #pragma warning restore 612, 618
         }

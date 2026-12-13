@@ -1,0 +1,57 @@
+﻿using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+namespace NexusOms.WmsRma.Tests;
+public sealed class OperationsTests
+{
+ static readonly string Proof=Convert.ToBase64String("%PDF-1.7\nDEMO signed operational proof"u8.ToArray());
+ static HttpClient Client(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> f)=>f.CreateClient(new(){BaseAddress=new Uri("https://localhost")});
+ static async Task<HttpResponseMessage> Post(HttpClient c,string path,object body){using var request=new HttpRequestMessage(HttpMethod.Post,path){Content=JsonContent.Create(body)};request.Headers.Add("X-CSRF-TOKEN",(await c.GetFromJsonAsync<JsonElement>("/api/wms/auth/csrf")).GetProperty("requestToken").GetString());return await c.SendAsync(request);}
+ static async Task<JsonElement> Save(HttpClient c,string path,object body){var response=await Post(c,path,body);Assert.True(response.IsSuccessStatusCode,await response.Content.ReadAsStringAsync());return await response.Content.ReadFromJsonAsync<JsonElement>();}
+ static async Task Login(HttpClient c,string user)=>await Save(c,"/api/wms/auth/login",new{username=user,password="WmsDemo!2026"});
+ static async Task<HttpResponseMessage> Preview(HttpClient c,string csv,string dataset="ReceiptPlans")
+ {
+  using var body=new MultipartFormDataContent();body.Add(new StringContent(dataset),"dataset");body.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(csv)),"file","source.csv");using var request=new HttpRequestMessage(HttpMethod.Post,"/api/wms/imports/preview"){Content=body};request.Headers.Add("X-CSRF-TOKEN",(await c.GetFromJsonAsync<JsonElement>("/api/wms/auth/csrf")).GetProperty("requestToken").GetString());return await c.SendAsync(request);
+ }
+ static object CaseBody(Guid? work=null)=>new{title="Supplier response pending",reason="Signed damaged parcel case",owner="operator2",dueAt=DateTimeOffset.UtcNow.AddDays(2),workOrderId=work,requestId=Guid.NewGuid(),evidenceFileName="case.pdf",evidenceBase64=Proof};
+ [Fact]
+ public async Task CsvPreviewIsBusinessReadonlyCommitCountsReconcileAndReplayNeverCreatesSecondReceipt()
+ {
+  using var f=new EvidenceFactory();using var c=Client(f);await Login(c,"operator");var before=(await c.GetFromJsonAsync<JsonElement>("/api/wms/work-orders")).GetArrayLength();
+  const string csv="sourceId,partner,reference,location,sku,quantity\nIMP-A,\"Supplier, Ltd\",PO-IMP,IMPORT-DOCK,NXS-EAR-001,10\n=evil,Supplier,PO-B,IMPORT-DOCK,,0\nIMP-A,\"Supplier, Ltd\",PO-IMP,IMPORT-DOCK,NXS-EAR-001,10\n";
+  var preview=await Preview(c,csv);preview.EnsureSuccessStatusCode();var batch=await preview.Content.ReadFromJsonAsync<JsonElement>();var id=batch.GetProperty("id").GetGuid();Assert.Equal(before,(await c.GetFromJsonAsync<JsonElement>("/api/wms/work-orders")).GetArrayLength());Assert.Equal(3,batch.GetProperty("total").GetInt32());
+  var committed=await Save(c,$"/api/wms/imports/{id}/commit",new{expectedVersion=1});Assert.Equal(1,committed.GetProperty("accepted").GetInt32());Assert.Equal(1,committed.GetProperty("duplicate").GetInt32());Assert.Equal(1,committed.GetProperty("rejected").GetInt32());Assert.Equal(0,committed.GetProperty("pending").GetInt32());
+  await Save(c,$"/api/wms/imports/{id}/commit",new{expectedVersion=1});Assert.Equal(before+1,(await c.GetFromJsonAsync<JsonElement>("/api/wms/work-orders")).GetArrayLength());var bin=(await c.GetFromJsonAsync<JsonElement>("/api/wms/inventory")).EnumerateArray().Single(x=>x.GetProperty("location").GetString()=="IMPORT-DOCK");Assert.Equal(0,bin.GetProperty("onHand").GetInt32());
+  var replay=await(await Preview(c,csv)).Content.ReadFromJsonAsync<JsonElement>();Assert.Equal(id,replay.GetProperty("id").GetGuid());var different=await(await Preview(c,csv+"\n")).Content.ReadFromJsonAsync<JsonElement>();var repeated=await Save(c,$"/api/wms/imports/{different.GetProperty("id").GetGuid()}/commit",new{expectedVersion=1});Assert.Equal(0,repeated.GetProperty("accepted").GetInt32());Assert.Equal(before+1,(await c.GetFromJsonAsync<JsonElement>("/api/wms/work-orders")).GetArrayLength());
+  Assert.Contains("'=evil",await c.GetStringAsync($"/api/wms/imports/{id}/errors"));await Login(c,"hanoi");Assert.Equal(HttpStatusCode.NotFound,(await c.GetAsync($"/api/wms/imports/{id}")).StatusCode);Assert.Equal(HttpStatusCode.NotFound,(await c.GetAsync($"/api/wms/imports/{id}/raw")).StatusCode);
+ }
+ [Fact]
+ public async Task CatalogImportRequiresSupervisorAndSerialPolicyCannotBeBypassedOnNewReceipt()
+ {
+  using var f=new EvidenceFactory();using var c=Client(f);await Login(c,"operator");const string csv="sourceId,sku,product,uom,serialRequired,expectedVersion\nPIM-NEW,SERIAL-CATALOG,New serial item,EA,true,0\n";Assert.Equal(HttpStatusCode.Forbidden,(await Preview(c,csv,"Catalog")).StatusCode);await Login(c,"supervisor");var preview=await Preview(c,csv,"Catalog");preview.EnsureSuccessStatusCode();var batch=await preview.Content.ReadFromJsonAsync<JsonElement>();await Save(c,$"/api/wms/imports/{batch.GetProperty("id").GetGuid()}/commit",new{expectedVersion=1});await Login(c,"operator");
+  var receipt=await Save(c,"/api/wms/work-orders",new{kind="Receipt",partner="Supplier",reference="CAT-PO",owner="operator",location="CAT-DOCK",sku="SERIAL-CATALOG",quantity=1,serialRequired=false});Assert.True(receipt.GetProperty("serialRequired").GetBoolean());
+  var path=$"/api/wms/work-orders/{receipt.GetProperty("id").GetGuid()}";await Save(c,path+"/receiving/counts",new{round=1,counted=1,sealIntact=true,reason="Signed count",requestId=Guid.NewGuid(),expectedVersion=0});await Login(c,"supervisor");await Save(c,path+"/scan",new{code="SERIAL-CATALOG"});Assert.Equal(HttpStatusCode.BadRequest,(await Post(c,path+"/transition",new{status="ReadyToPutAway",countedQuantity=1,rejectedQuantity=0})).StatusCode);
+ }
+ [Fact]
+ public async Task TicketDoesNotCloseCaseAndIndependentProvenExceptionKeepsHistoryAndScope()
+ {
+  using var f=new EvidenceFactory();using var c=Client(f);await Login(c,"operator");var item=await Save(c,"/api/wms/cases",CaseBody());var id=item.GetProperty("id").GetGuid();await Login(c,"operator2");await Save(c,$"/api/wms/cases/{id}/transition",new{expectedVersion=1,action="WaitingExternal",note="Ticket sent; no verified reply yet",requestId=Guid.NewGuid()});await Login(c,"supervisor");
+  Assert.Equal(HttpStatusCode.Conflict,(await Post(c,$"/api/wms/cases/{id}/transition",new{expectedVersion=2,action="Close",note="Only sent a ticket",requestId=Guid.NewGuid()})).StatusCode);Assert.Equal("WaitingExternal",(await c.GetFromJsonAsync<JsonElement>($"/api/wms/cases/{id}")).GetProperty("item").GetProperty("status").GetString());
+  var decision=new{expectedVersion=2,action="Close",note="Independent approved exception with signed evidence",outcome="ApprovedException",evidenceFileName="decision.pdf",evidenceBase64=Proof,requestId=Guid.NewGuid()};await Save(c,$"/api/wms/cases/{id}/transition",decision);await Save(c,$"/api/wms/cases/{id}/transition",decision);var detail=await c.GetFromJsonAsync<JsonElement>($"/api/wms/cases/{id}");Assert.Equal("Closed",detail.GetProperty("item").GetProperty("status").GetString());Assert.Equal(3,detail.GetProperty("activities").GetArrayLength());await Login(c,"hanoi");Assert.Equal(HttpStatusCode.NotFound,(await c.GetAsync($"/api/wms/cases/{id}")).StatusCode);
+ }
+ [Fact]
+ public async Task SourceSwitchPreservesOpenWorkAndCaseLocksLocalWriterAndConnectedReplayDoesNotReserveAgain()
+ {
+  using var baseFactory=new EvidenceFactory();using var f=baseFactory.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,cfg)=>cfg.AddInMemoryCollection(new Dictionary<string,string?>{["OmsIntegration:Token"]="SOURCE-TEST",["OmsIntegration:WarehouseId"]="WH-DEMO"})));using var c=Client(f);await Login(c,"operator");var work=await Save(c,"/api/wms/work-orders",new{kind="Delivery",partner="OMS",reference="SW-DEMAND",owner="operator",location="A-01-02",sku="NXS-EAR-001",quantity=1});var workId=work.GetProperty("id").GetGuid();var item=await Save(c,"/api/wms/cases",CaseBody(workId));var caseId=item.GetProperty("id").GetGuid();await Login(c,"supervisor");
+  var sources=await c.GetFromJsonAsync<JsonElement>("/api/wms/sources");var current=sources.GetProperty("items").EnumerateArray().Single(x=>x.GetProperty("dataset").GetString()=="DeliveryPlans");var release=Guid.NewGuid().ToString("N");var frozen=await Save(c,"/api/wms/sources/freeze",new{dataset="DeliveryPlans",targetMode="Connected",expectedAuthorityVersion=current.GetProperty("version").GetInt32(),checkpoint="OMS-SNAPSHOT-001",reason="Reconciled open documents",requestId=Guid.NewGuid(),evidenceFileName="switch.pdf",evidenceBase64=Proof});var changeId=frozen.GetProperty("id").GetGuid();
+  var mapping=current.GetProperty("openWork").EnumerateArray().Select(x=>new{workOrderId=x.GetProperty("id").GetGuid(),externalId=x.GetProperty("id").GetGuid()==workId?release+"/SW-LINE":"retained:"+x.GetProperty("id").GetString()}).ToArray();await Save(c,$"/api/wms/sources/changes/{changeId}/reconcile",new{expectedVersion=1,checkpoint="OMS-SNAPSHOT-001",mapping});Assert.Equal(HttpStatusCode.Conflict,(await Post(c,$"/api/wms/sources/changes/{changeId}/review",new{expectedVersion=2,approve=true,reason="Self review"})).StatusCode);
+  await Login(c,"supervisor2");await Save(c,$"/api/wms/sources/changes/{changeId}/review",new{expectedVersion=2,approve=true,reason="Independent mapping and open case review"});await Save(c,$"/api/wms/sources/changes/{changeId}/activate",new{expectedVersion=3});await Save(c,$"/api/wms/sources/changes/{changeId}/activate",new{expectedVersion=3});
+  await Login(c,"operator");Assert.Equal(HttpStatusCode.BadRequest,(await Post(c,"/api/wms/work-orders",new{kind="Delivery",partner="Local",reference="OLD-WRITER",owner="operator",location="A-01-02",sku="NXS-EAR-001",quantity=1})).StatusCode);var before=(await c.GetFromJsonAsync<JsonElement>("/api/wms/inventory")).EnumerateArray().Single(x=>x.GetProperty("sku").GetString()=="NXS-EAR-001"&&x.GetProperty("location").GetString()=="A-01-02").GetProperty("reserved").GetInt32();
+  async Task<JsonElement> Connected(){using var request=new HttpRequestMessage(HttpMethod.Post,"/api/wms/integrations/oms/releases"){Content=JsonContent.Create(new{warehouseId="WH-DEMO",releaseId=release,releaseVersion=1,demandId="SW-DEMAND",lines=new[]{new{demandLineId="SW-LINE",skuId="NXS-EAR-001",location="A-01-02",qty=1}}})};request.Headers.Authorization=new("Bearer","SOURCE-TEST");var response=await c.SendAsync(request);Assert.True(response.IsSuccessStatusCode,await response.Content.ReadAsStringAsync());return await response.Content.ReadFromJsonAsync<JsonElement>();}
+  var first=await Connected();Assert.Equal(workId,first.GetProperty("lines")[0].GetProperty("workOrderId").GetGuid());await Connected();var after=(await c.GetFromJsonAsync<JsonElement>("/api/wms/inventory")).EnumerateArray().Single(x=>x.GetProperty("sku").GetString()=="NXS-EAR-001"&&x.GetProperty("location").GetString()=="A-01-02").GetProperty("reserved").GetInt32();Assert.Equal(before,after);Assert.Equal(workId,(await c.GetFromJsonAsync<JsonElement>($"/api/wms/cases/{caseId}")).GetProperty("item").GetProperty("workOrderId").GetGuid());
+  await Login(c,"supervisor");Assert.Equal(HttpStatusCode.Conflict,(await Post(c,$"/api/wms/sources/changes/{changeId}/cancel",new{expectedVersion=4,reason="Blind rollback"})).StatusCode);
+ }
+}

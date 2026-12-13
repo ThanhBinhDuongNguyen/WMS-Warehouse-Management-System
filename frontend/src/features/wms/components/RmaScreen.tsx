@@ -1,34 +1,95 @@
-"use client";
+﻿"use client";
 
-import { ChevronLeft, Search, ShieldCheck } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useDispatch } from "react-redux";
-import type { WorkItem } from "@/features/wms/types/wms";
-import { createWorkItem, transitionWorkItem, updateWorkItem } from "@/stores/wms.slice";
-import { notify } from "@/stores/workspace.slice";
+import { useQueryClient } from "@tanstack/react-query";
+import type { WorkItem, WorkStatus } from "../types/wms";
+import { wmsService } from "../api/wms.service";
+import { useWmsCan } from "../lib/permissions";
+import { useWmsSession } from "./WmsSession";
+import { RmaFinancial } from "./RmaFinancial";
+import { QcCorrections } from "./QcCorrections";
+import { SerialHistory } from "./SerialHistory";
+import { RmaEvidence, WorkOrderHistory, workError } from "./WorkOrderDetails";
+import { hydrateFromApi } from "@/stores/wms.slice";
 
 const stages = ["Mới", "Đã nhận vật lý", "QC đã chốt", "Đã định đoạt"];
-type Disposition = "Restock" | "Repair" | "RTV" | "Dispose" | "";
+type Disposition = NonNullable<WorkItem["disposition"]>;
 const stageOf = (item: WorkItem) => item.status === "Restocked" || item.status === "Disposed" ? 3 : item.status === "QC accepted" || item.status === "QC hold" ? 2 : item.status === "Physically received" ? 1 : 0;
+const button = "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40";
 
 export function RmaScreen({ items, initialId }: { items: WorkItem[]; initialId?: string }) {
-  const dispatch = useDispatch(); const [query, setQuery] = useState(""); const [record, setRecord] = useState<WorkItem | null>(() => items.find(item => item.id === initialId) ?? null); const [stage, setStage] = useState(0); const [qcPassed, setQcPassed] = useState(false); const [disposition, setDisposition] = useState<Disposition>(""); const [tab, setTab] = useState("Hàng hoàn & QC");
+  const can = useWmsCan(), session = useWmsSession(), cache = useQueryClient(), dispatch = useDispatch();
+  const [query, setQuery] = useState("");
+  const [record, setRecord] = useState<WorkItem | null>(() => items.find(item => item.id === initialId) ?? null);
+  const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("Hàng hoàn & QC"), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const rows = useMemo(() => items.filter(item => `${item.id} ${item.partner} ${item.reference}`.toLowerCase().includes(query.toLowerCase())), [items, query]);
-  const open = (item: WorkItem) => { setRecord(item); setStage(stageOf(item)); setQcPassed(item.status === "QC accepted" || item.status === "Restocked"); setDisposition(item.status === "Restocked" ? "Restock" : ""); };
-  const create = () => { const item: WorkItem = { id: `RMA-${String(items.length + 21).padStart(3, "0")}`, kind: "RMA", reference: "", partner: "", status: "Awaiting receipt", owner: "Thanh Bình", updatedAt: "Vừa xong", quantity: 1, location: "Return-QA", note: "" }; dispatch(createWorkItem(item)); open(item); };
-  if (!record) return <section><Header title="Yêu cầu RMA" onCreate={create} /><div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><SearchBox value={query} onChange={setQuery} placeholder="Tìm RMA, đơn giao hoặc khách hàng..." /><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Mã RMA", "Ngày", "Đơn gốc", "Khách hàng", "Trạng thái"].map(name => <th key={name} className="px-5 py-3">{name}</th>)}</tr></thead><tbody>{rows.map(item => <tr key={item.id} onClick={() => open(item)} className="cursor-pointer border-t border-slate-100 hover:bg-brand-50"><td className="px-5 py-4 font-semibold text-brand-700">{item.id}</td><td className="px-5 py-4">{item.updatedAt}</td><td className="px-5 py-4">{item.reference || "—"}</td><td className="px-5 py-4">{item.partner || "—"}</td><td className="px-5 py-4"><Pill value={stages[stageOf(item)]} /></td></tr>)}</tbody></table></div></section>;
-  const save = () => { if (!record.partner.trim() || !record.reference.trim() || record.quantity <= 0) return dispatch(notify("Lỗi: cần nhập khách hàng, đơn giao gốc và số lượng hợp lệ.")); if (!record.apiId) return dispatch(notify("Lỗi: hồ sơ mới đang tạo. Hãy chờ thông báo thành công rồi mở lại để chỉnh sửa.")); dispatch(updateWorkItem({ id: record.id, patch: { partner: record.partner, reference: record.reference, location: record.location, owner: record.owner, quantity: record.quantity, note: record.note } })); };
-  const receive = () => { dispatch(transitionWorkItem({ id: record.id, status: "Physically received" })); setRecord({ ...record, status: "Physically received" }); setStage(1); };
-  const qc = (passed: boolean) => { const status = passed ? "QC accepted" : "QC hold"; dispatch(transitionWorkItem({ id: record.id, status })); setRecord({ ...record, status }); setQcPassed(passed); setStage(2); };
-  const decide = (choice: Disposition) => { if (!choice) return; if (choice === "Restock" && !qcPassed) return dispatch(notify("Lỗi: chỉ RMA đạt QC mới được restock.")); dispatch(transitionWorkItem({ id: record.id, status: choice === "Restock" ? "Restocked" : "Disposed", stockEffect: choice === "Restock" ? "rma-restock" : undefined, disposition: choice })); setRecord({ ...record, status: choice === "Restock" ? "Restocked" : "Disposed", disposition: choice }); setDisposition(choice); setStage(3); };
-  return <section><div className="mb-5 flex items-center justify-between"><button onClick={() => setRecord(null)} className="flex items-center gap-2 text-sm text-slate-600"><ChevronLeft size={18} />Danh sách RMA</button><button onClick={save} className="rounded bg-brand-700 px-4 py-2 text-sm font-semibold text-white">Lưu</button></div><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2">{stage === 0 && <Action onClick={receive}>Xác nhận nhận vật lý</Action>}{stage === 1 && <><Action onClick={() => qc(true)}>Chốt QC đạt</Action><Action secondary onClick={() => qc(false)}>QC không đạt</Action></>}{stage === 2 && <span className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Chọn định đoạt trong tab bên dưới</span>}</div><div className="flex rounded border border-slate-200 bg-white">{stages.map((name, index) => <span key={name} className={`px-3 py-2 text-sm ${index === stage ? "bg-sky-100 font-semibold text-sky-800" : "text-slate-400"}`}>{name}</span>)}</div></div><div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"><article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="p-7"><p className="text-xs font-bold tracking-widest text-teal-600">RMA / HÀNG HOÀN</p><h1 className="mt-2 text-3xl font-semibold">{record.id}</h1><div className="mt-7 grid gap-5 md:grid-cols-2"><Field label="Khách hàng" value={record.partner} set={value => setRecord({ ...record, partner: value })} /><Field label="Đơn giao gốc" value={record.reference} set={value => setRecord({ ...record, reference: value })} /><Field label="Vị trí cách ly" value={record.location} set={value => setRecord({ ...record, location: value })} /><Field label="Người phụ trách" value={record.owner} set={value => setRecord({ ...record, owner: value })} /><Field label="Số lượng" value={String(record.quantity)} type="number" set={value => setRecord({ ...record, quantity: Number(value) })} /><Field label="Serial" value={record.note} set={value => setRecord({ ...record, note: value })} /></div></div><div className="flex border-y border-slate-200 bg-slate-50">{["Hàng hoàn & QC", "Định đoạt", "Chứng cứ"].map(name => <button key={name} onClick={() => setTab(name)} className={`border-r border-slate-200 px-5 py-3 text-sm ${tab === name ? "border-t-2 border-t-brand-600 bg-white font-semibold text-brand-700" : "text-slate-600"}`}>{name}</button>)}</div>{tab === "Hàng hoàn & QC" && <QcView record={record} stage={stage} qcPassed={qcPassed} />}{tab === "Định đoạt" && <DispositionView stage={stage} qcPassed={qcPassed} choice={disposition} onChoose={decide} />}{tab === "Chứng cứ" && <div className="p-8 text-slate-500">Upload ảnh/biên bản mock sẽ được nối API sau. Hãy dùng Serial/Ghi chú để lưu metadata prototype.</div>}</article><Audit stage={stage} qcPassed={qcPassed} disposition={disposition} /></div></section>;
+  function open(item: WorkItem) { setRecord(item); setDirty(false); setError(""); setNotice(""); setTab("Hàng hoàn & QC"); }
+  function create() {
+    open({ id: "RMA mới", kind: "RMA", reference: "", partner: "", status: "Awaiting receipt", owner: session.data?.username || "", updatedAt: "Chưa lưu", quantity: 1, sku: "", serial: "", location: "Return-QA", note: "" });
+    setDirty(true);
+  }
+  async function run(operation: () => Promise<WorkItem>) {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const saved = await operation(); setRecord(saved); setDirty(false);
+      await Promise.all([cache.invalidateQueries({ queryKey: ["wms-history", saved.apiId] }),cache.invalidateQueries({queryKey:["wms-serial-history",saved.apiId]}),cache.invalidateQueries({queryKey:["wms-qc-corrections",saved.apiId]}),cache.invalidateQueries({queryKey:["wms-rma-financial",saved.apiId]})]);
+      try { const data = await wmsService.dashboard(); dispatch(hydrateFromApi(data)); cache.setQueryData(["wms-dashboard"], data); setNotice("Đã lưu thay đổi vào hệ thống."); }
+      catch { setNotice("Đã lưu hồ sơ. Chưa tải lại được danh sách; vui lòng tải lại khi có kết nối."); }
+    } catch (error) { setError(workError(error)); }
+    finally { setBusy(false); }
+  }
+  function save() {
+    if (!record) return;
+    if (!record.partner.trim() || !record.reference.trim() || !record.sku?.trim() || !record.location.trim() || !Number.isInteger(record.quantity) || (record.quantity === null || record.quantity <= 0)) {
+      setError("Nhập khách hàng, đơn gốc, SKU, vị trí và số lượng nguyên lớn hơn 0."); return;
+    }
+    void run(() => record.apiId ? wmsService.updateWorkOrder(record) : wmsService.createWorkOrder(record));
+  }
+  function transition(status: WorkStatus, disposition?: Disposition) {
+    if (!record?.apiId) { setError("Lưu hồ sơ trước khi chuyển trạng thái."); return; }
+    if (dirty) { setError("Lưu thay đổi trước khi chuyển trạng thái."); return; }
+    void run(() => wmsService.transition({ ...record, status, disposition: disposition || record.disposition }));
+  }
+  if (!record) return <section>
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-teal-600">RMA / HÀNG HOÀN</p><h1 className="mt-2 text-3xl font-semibold">Yêu cầu RMA</h1></div><button className={button} disabled={!can("wms.returns.propose")} onClick={create}>Mới</button></header>
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><label className="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><Search size={17} /><input aria-label="Tìm RMA" value={query} onChange={event => setQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Tìm RMA, đơn gốc hoặc khách hàng…" /></label><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr>{["Mã RMA", "Cập nhật", "Đơn gốc", "Khách hàng", "Trạng thái"].map(name => <th key={name} className="whitespace-nowrap px-5 py-3">{name}</th>)}</tr></thead><tbody>{rows.map(item => <tr key={item.id} className="border-t border-slate-100"><td className="px-5 py-4"><button className="font-semibold text-brand-700 underline" onClick={() => open(item)}>{item.id}</button></td><td className="px-5 py-4">{item.updatedAt}</td><td className="px-5 py-4">{item.reference || "—"}</td><td className="px-5 py-4">{item.partner || "—"}</td><td className="px-5 py-4">{item.status === "Cancelled" ? "Đã hủy" : `${stages[stageOf(item)]}${stageOf(item)===3?(item.completed?" · Đã đóng hồ sơ":" · Chờ tài chính"):""}`}</td></tr>)}</tbody></table>{!rows.length && <p className="p-5 text-sm text-slate-500">Không có hồ sơ trong phạm vi này.</p>}</div>
+  </section>;
+  const stage = stageOf(record), qcPassed = record.status === "QC accepted" || record.status === "Restocked";
+  const terminal = stage === 3 || record.status === "Cancelled";
+  const editable = can("wms.returns.propose") && !terminal && !busy;
+  const ready = !!record.apiId && !dirty && !busy;
+  const independentQc = !!session.data?.username && ![record.createdBy,record.receivedBy].includes(session.data.username);
+  const independentDisposition = independentQc && session.data?.username !== record.qcBy;
+  function change(patch: Partial<WorkItem>) { setRecord({ ...record!, ...patch }); setDirty(true); setError(""); }
+  return <section className="min-w-0 space-y-4">
+    <header className="flex flex-wrap items-center justify-between gap-3"><button className={button} disabled={busy} onClick={() => setRecord(null)}><ChevronLeft size={18} className="mr-1 inline" />Danh sách RMA</button><button className={button} disabled={!editable} onClick={save}>{busy ? "Đang lưu…" : "Lưu hồ sơ"}</button></header>
+    {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+    <div className="flex flex-wrap items-center gap-3">{!terminal && stage === 0 && <button className={button} disabled={!ready || !can("wms.returns.receive")} onClick={() => transition("Physically received")}>Xác nhận nhận vật lý</button>}{!terminal && stage === 1 && <><button className={button} disabled={!ready || !can("wms.returns.qc") || !independentQc} onClick={() => transition("QC accepted")}>Chốt QC đạt</button><button className={button} disabled={!ready || !can("wms.returns.qc") || !independentQc} onClick={() => transition("QC hold")}>QC không đạt</button></>}<span className="text-sm text-slate-500">{record.status === "Cancelled" ? "Đã hủy" : stages[stage]}{dirty ? " · Chưa lưu thay đổi" : ""}</span></div>
+    {stage === 1 && !independentQc && <p className="text-sm text-slate-600">QC cần tài khoản khác người lập và người nhận vật lý.</p>}
+    <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <article className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="p-5"><h1 className="break-all text-2xl font-semibold">{record.id}</h1><div className="mt-6 grid gap-4 md:grid-cols-2">
+          <Field label="Khách hàng" value={record.partner} disabled={!editable} set={value => change({ partner: value })} /><Field label="Đơn giao gốc" value={record.reference} disabled={!editable||stage>=1} set={value => change({ reference: value })} />
+          <Field label="SKU" value={record.sku || ""} disabled={!editable||stage>=1} set={value => change({ sku: value })} /><Field label="Vị trí cách ly" value={record.location} disabled={!editable||stage>=1} set={value => change({ location: value })} />
+          <Field label="Người phụ trách" value={record.owner} disabled={!editable} set={value => change({ owner: value })} /><Field label="Số lượng" value={String(record.quantity)} disabled={!editable||stage>=1} type="number" set={value => change({ quantity: Number(value) })} />
+          <Field label="Serial" value={record.serial || ""} disabled={!editable||stage>=1} set={value => change({ serial: value })} /><Field label="Lý do hoàn" value={record.returnReason || ""} disabled={!editable} set={value => change({ returnReason: value })} /><Field label="Ghi chú" value={record.note} disabled={!editable} set={value => change({ note: value })} />
+        </div></div>
+        <div role="tablist" aria-label="Chi tiết RMA" className="flex flex-wrap border-y border-slate-200 bg-slate-50">{["Hàng hoàn & QC", "Định đoạt", "Chứng cứ"].map(name => <button role="tab" aria-selected={tab === name} key={name} onClick={() => setTab(name)} className={`px-4 py-3 text-sm ${tab === name ? "bg-white font-semibold text-brand-700" : "text-slate-600"}`}>{name}</button>)}</div>
+        {tab === "Hàng hoàn & QC" && <dl className="grid gap-4 p-5 text-sm sm:grid-cols-2"><Info title="SKU / Serial">{record.sku || "Chưa nhập"} · {record.serial || "Chưa có serial"}</Info><Info title="Số lượng">{record.quantity}</Info><Info title="Nhận vật lý">{stage >= 1 ? "Đã nhận" : "Chưa nhận"}</Info><Info title="Kết quả QC">{stage < 2 ? "Chưa chốt" : qcPassed ? "Đạt" : "Không đạt"}</Info></dl>}
+        {tab === "Định đoạt" && <div className="space-y-4 p-5"><p className="text-sm text-slate-500">{stage < 2 ? "Chốt QC trước khi định đoạt." : record.disposition ? `Định đoạt đã ghi nhận: ${record.disposition}` : "Người định đoạt phải khác người lập, người nhận vật lý và người QC."}</p><div className="grid gap-3 sm:grid-cols-2">{(["Restock", "Repair", "RTV", "Dispose"] as Disposition[]).map(choice => <button key={choice} className={button} disabled={!ready || terminal || stage < 2 || !can("wms.returns.approve") || !independentDisposition || choice === "Restock" && !qcPassed} onClick={() => transition(choice === "Restock" ? "Restocked" : "Disposed", choice)}>{choice}</button>)}</div></div>}
+        {tab === "Chứng cứ" && <RmaEvidence workOrderId={record.apiId} />}
+      </article>
+      {record.apiId&&<QcCorrections id={record.apiId} onSaved={()=>run(()=>wmsService.readWorkOrder(record.apiId!))}/>}
+      <WorkOrderHistory workOrderId={record.apiId} />{record.apiId&&<SerialHistory id={record.apiId}/>}
+    </div>
+    {record.apiId&&<RmaFinancial id={record.apiId} onSaved={()=>run(()=>wmsService.readWorkOrder(record.apiId!))}/>}
+  </section>;
 }
-
-function Header({ title, onCreate }: { title: string; onCreate: () => void }) { return <div className="mb-6 flex items-center justify-between"><div><p className="text-xs font-bold tracking-widest text-teal-600">RMA / HÀNG HOÀN</p><h1 className="mt-2 text-3xl font-semibold">{title}</h1></div><Action onClick={onCreate}>Mới</Action></div>; }
-function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) { return <label className="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><Search size={17} className="text-slate-400" /><input value={value} onChange={event => onChange(event.target.value)} className="w-full outline-none" placeholder={placeholder} /></label>; }
-function Field({ label, value, set, type = "text" }: { label: string; value: string; set: (value: string) => void; type?: string }) { return <label><p className="text-xs font-bold uppercase text-slate-400">{label}</p><input type={type} min={type === "number" ? 1 : undefined} value={value} onChange={event => set(event.target.value)} className="mt-2 w-full border-b border-slate-300 py-1 outline-none focus:border-brand-600" /></label>; }
-function Pill({ value }: { value: string }) { return <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{value}</span>; }
-function Action({ children, onClick, secondary = false }: { children: ReactNode; onClick: () => void; secondary?: boolean }) { return <button onClick={onClick} className={secondary ? "rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700" : "rounded bg-brand-700 px-4 py-2 text-sm font-semibold text-white"}>{children}</button>; }
-function QcView({ record, stage, qcPassed }: { record: WorkItem; stage: number; qcPassed: boolean }) { return <div className="p-6"><div className="grid grid-cols-4 gap-3 text-sm"><b>SKU / Serial</b><b>Yêu cầu</b><b>Đã nhận</b><b>Kết quả QC</b><span>NXS-EAR-001 · {record.note || "chưa nhập"}</span><span>{record.quantity}</span><span>{stage >= 1 ? record.quantity : 0}</span><span>{stage < 2 ? "Chưa chốt" : qcPassed ? "Đạt" : "Không đạt"}</span></div></div>; }
-function DispositionView({ stage, qcPassed, choice, onChoose }: { stage: number; qcPassed: boolean; choice: Disposition; onChoose: (value: Disposition) => void }) { return <div className="p-6"><p className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{stage < 2 ? "Cần chốt QC trước khi định đoạt." : qcPassed ? "QC đạt: có thể Restock." : "QC không đạt: Restock bị khóa."}</p><div className="grid gap-3 sm:grid-cols-2">{(["Restock", "Repair", "RTV", "Dispose"] as Disposition[]).map(value => <button key={value} disabled={value === "Restock" && (!qcPassed || stage < 2)} onClick={() => onChoose(value)} className={`rounded border p-4 text-left ${choice === value ? "border-brand-600 bg-brand-50" : "border-slate-200"} disabled:opacity-40`}><b>{value}</b><p className="mt-1 text-sm text-slate-500">{value === "Restock" ? "Trả lại tồn bán được" : "Định đoạt hàng hoàn"}</p></button>)}</div></div>; }
-function Audit({ stage, qcPassed, disposition }: { stage: number; qcPassed: boolean; disposition: Disposition }) { const message = disposition ? `Định đoạt: ${disposition}` : stage === 2 ? `QC ${qcPassed ? "đạt" : "không đạt"} đã chốt` : stage === 1 ? "Đã nhận vật lý" : "Hồ sơ RMA mới"; return <aside className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-semibold">Hoạt động</h2><div className="mt-5 border-t pt-4 text-sm text-slate-600"><b>Thanh Bình</b><p className="mt-1">{message}</p></div><div className="mt-5 rounded bg-slate-50 p-3 text-xs text-slate-500"><ShieldCheck className="mr-1 inline text-teal-600" size={15} />Audit log ghi lại chuyển trạng thái.</div></aside>; }
+function Field({ label, value, set, disabled, type = "text" }: { label: string; value: string; set: (value: string) => void; disabled: boolean; type?: string }) {
+  return <label className="min-w-0 text-sm text-slate-600">{label}<input type={type} min={type === "number" ? 1 : undefined} value={value} disabled={disabled} onChange={event => set(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 p-2 disabled:bg-slate-50" /></label>;
+}
+function Info({ title, children }: { title: string; children: ReactNode }) { return <div><dt className="text-slate-500">{title}</dt><dd className="mt-1 break-words font-medium">{children}</dd></div>; }

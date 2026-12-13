@@ -1,0 +1,11 @@
+﻿using Prototype.Access;
+using Microsoft.EntityFrameworkCore;
+
+public static class ModuleAccessRegistration
+{
+ public static void AddModuleAccess(this WebApplicationBuilder builder)
+ {
+  var profile=System.Text.Json.JsonSerializer.Deserialize<AccessModule>("""{"id":"wms","title":"Kho & hàng hoàn","loginPath":"/api/wms/auth/login","loginField":"username","logoutPath":"/api/wms/auth/logout","csrfPath":"/api/wms/auth/csrf","demoPassword":"WmsDemo!2026","demoUsers":["admin","supervisor","supervisor2","operator","operator2","hanoi","viewer"],"roles":["Viewer","Operator","Supervisor"],"screens":[{"id":"overview","label":"Tổng quan","href":"/","apiPrefixes":[]},{"id":"receipts","label":"Nhập kho","href":"/receipts","apiPrefixes":["/api/wms/receipt-counts","/api/wms/work-orders"]},{"id":"deliveries","label":"Xuất kho","href":"/deliveries","apiPrefixes":["/api/wms/serials","/api/wms/work-orders"]},{"id":"rma","label":"Hàng hoàn","href":"/rma","apiPrefixes":["/api/wms/work-orders","/api/wms/refund-results"]},{"id":"inventory","label":"Tồn kho","href":"/inventory","apiPrefixes":["/api/wms/inventory","/api/wms/stock-movements","/api/wms/inventory-changes","/api/wms/replenishments"]},{"id":"imports","label":"Nhập dữ liệu","href":"/imports","apiPrefixes":["/api/wms/imports","/api/wms/catalog"]},{"id":"exceptions","label":"Ngoại lệ","href":"/exceptions","apiPrefixes":["/api/wms/exceptions","/api/wms/cases"]},{"id":"sources","label":"Cấu hình nguồn","href":"/sources","apiPrefixes":["/api/wms/sources"]},{"id":"reports","label":"Báo cáo","href":"/reports","apiPrefixes":["/api/wms/reports","/api/wms/audit-events"]},{"id":"settings","label":"Chính sách kho","href":"/settings","apiPrefixes":["/api/wms/policy"]}],"roleScreens":{"Viewer":["overview","receipts","deliveries","rma","inventory","reports"],"Operator":["overview","receipts","deliveries","rma","inventory","imports","exceptions","reports"],"Supervisor":["overview","receipts","deliveries","rma","inventory","imports","exceptions","sources","reports","settings"]},"rolePermissions":{}}""",new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+  builder.AddPrototypeAccess(profile,sp=>sp.GetRequiredService<NexusOms.WmsRma.Api.Data.WmsDbContext>().Database.GetConnectionString()!);
+ }
+}
